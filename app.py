@@ -479,7 +479,7 @@ def new_incident():
                 zone_id=zone_id,
                 branch_id=branch_id,
             )
-            flash(f"แจ้งเหตุการณ์ {incident_id} เรียบร้อยแล้ว", "info")
+            flash(f"เปิดงานสั่งการ {incident_id} เรียบร้อยแล้ว", "info")
             return redirect(url_for("convert_incident", incident_id=incident_id))
 
     zones = sc.get_all_records("Zones")

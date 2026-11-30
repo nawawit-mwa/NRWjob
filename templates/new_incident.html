@@ -1,8 +1,8 @@
 {% extends "base_sidebar.html" %}
-{% block title %}แจ้งเหตุการณ์ใหม่ — Smart NRW{% endblock %}
+{% block title %}เปิดงานสั่งการใหม่ — Smart NRW{% endblock %}
 {% block content %}
 <div class="container" style="max-width: 640px;">
-  <a href="{{ url_for('incident_tree') }}">&larr; กลับไปติดตามเหตุการณ์</a>
+  <a href="{{ url_for('incident_tree') }}">&larr; กลับไปติดตามงาน</a>
 
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% if messages %}
@@ -12,7 +12,7 @@
     {% endif %}
   {% endwith %}
 
-  <div class="section-title">แจ้งเหตุการณ์ใหม่</div>
+  <div class="section-title">เปิดงานสั่งการใหม่</div>
   <div class="panel" style="padding: 22px;">
     <form method="post">
       {% if branches|length > 1 %}

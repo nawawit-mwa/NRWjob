@@ -29,11 +29,11 @@
         <div class="side-nav-group">
           <div class="side-nav-label">Job Management</div>
           <a href="{{ url_for('incident_tree') }}"
-             class="side-nav-item {{ 'active' if active_page == 'incident_tree' }}">ติดตามเหตุการณ์</a>
+             class="side-nav-item {{ 'active' if active_page == 'incident_tree' }}">ติดตามงาน</a>
           <a href="{{ url_for('alerts_list') }}"
              class="side-nav-item {{ 'active' if active_page == 'alerts' }}">แสดง MNF ที่บันทึกไว้</a>
           <a href="{{ url_for('new_incident') }}"
-             class="side-nav-item {{ 'active' if active_page == 'new_incident' }}">แจ้งเหตุการณ์ใหม่</a>
+             class="side-nav-item {{ 'active' if active_page == 'new_incident' }}">เปิดงานสั่งการใหม่</a>
         </div>
         <div class="side-nav-group">
           <div class="side-nav-label">ติดตามพื้นที่ PBC</div>
