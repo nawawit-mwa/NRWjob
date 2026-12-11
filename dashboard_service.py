@@ -14,6 +14,14 @@ from constants import (
 )
 
 
+
+def _idk(value) -> str:
+    """คีย์เทียบรหัส (BranchID/BranchGroupID/ZoneID) ให้ตรงกันเสมอ ไม่ว่าค่าจะมาเป็น int หรือ str
+    และไม่ว่าเลข 0 นำหน้าจะหายไปหรือไม่ — เช่น 17, "17" -> "17"; "05", 5, "5" -> "5"
+    (ข้อมูลเก่าบางแถวในชีตถูกเขียนเป็น "4" แทน "04" เพราะเคยอ่านค่ามาแบบตัวเลข)"""
+    s = str(value if value is not None else "").strip()
+    return str(int(s)) if s.isdigit() else s
+
 def get_dashboard_jobs(user: dict) -> list:
     """คืนรายการ Job ที่ user คนนี้ควรเห็นในหน้า Dashboard ตามขอบเขตของ Role ตนเอง"""
     role = user.get("Role")
@@ -25,11 +33,11 @@ def get_dashboard_jobs(user: dict) -> list:
     if role in (ROLE_DEPUTY_GOVERNOR, ROLE_ASSISTANT_GOVERNOR):
         branch_group_id = user.get("BranchGroupID")
         branches = sc.find_many("Branches", "BranchGroupID", branch_group_id)
-        branch_ids = {b["BranchID"] for b in branches}
-        return [j for j in all_jobs if j.get("BranchID") in branch_ids]
+        branch_ids = {_idk(b["BranchID"]) for b in branches}
+        return [j for j in all_jobs if _idk(j.get("BranchID")) in branch_ids]
 
     if role == ROLE_BRANCH_MANAGER:
-        return [j for j in all_jobs if j.get("BranchID") == user.get("BranchID")]
+        return [j for j in all_jobs if _idk(j.get("BranchID")) == _idk(user.get("BranchID"))]
 
     if role == ROLE_DIVISION_DIRECTOR:
         return [j for j in all_jobs if j.get("DivisionID") == user.get("DivisionID")]
@@ -57,8 +65,8 @@ def get_dashboard_incidents(user: dict) -> list:
     if role in (ROLE_DEPUTY_GOVERNOR, ROLE_ASSISTANT_GOVERNOR):
         branch_group_id = user.get("BranchGroupID")
         branches = sc.find_many("Branches", "BranchGroupID", branch_group_id)
-        branch_ids = {b["BranchID"] for b in branches}
-        return [i for i in all_incidents if i.get("BranchID") in branch_ids]
+        branch_ids = {_idk(b["BranchID"]) for b in branches}
+        return [i for i in all_incidents if _idk(i.get("BranchID")) in branch_ids]
 
     if role == ROLE_VIEWER:
         return viewer_service.get_visible_incidents(user)
@@ -66,7 +74,7 @@ def get_dashboard_incidents(user: dict) -> list:
     # Role อื่น (สาขา/กอง/ส่วน/ผู้ปฏิบัติงาน) ดูงานสั่งการเฉพาะของสาขาตน
     branch_id = user.get("BranchID")
     if branch_id:
-        return [i for i in all_incidents if i.get("BranchID") == branch_id]
+        return [i for i in all_incidents if _idk(i.get("BranchID")) == _idk(branch_id)]
     return []
 
 
@@ -280,7 +288,7 @@ def _job_in_assign_scope(job: dict, user: dict) -> bool:
     if role == ROLE_ADMIN:
         return True
     if role == ROLE_BRANCH_MANAGER:
-        return bool(user.get("BranchID")) and job.get("BranchID") == user.get("BranchID")
+        return bool(user.get("BranchID")) and _idk(job.get("BranchID")) == _idk(user.get("BranchID"))
     if role == ROLE_DIVISION_DIRECTOR:
         return bool(user.get("DivisionID")) and job.get("DivisionID") == user.get("DivisionID")
     if role in (ROLE_SECTION_CHIEF, ROLE_ENGINEER):
@@ -354,13 +362,13 @@ def get_branch_group_options(user: dict) -> list:
 
     branch_group_id = user.get("BranchGroupID")
     if branch_group_id:
-        return [g for g in all_groups if g.get("BranchGroupID") == branch_group_id]
+        return [g for g in all_groups if _idk(g.get("BranchGroupID")) == _idk(branch_group_id)]
 
     branch_id = user.get("BranchID")
     if branch_id:
         branch = sc.find_one("Branches", "BranchID", branch_id)
         if branch:
-            return [g for g in all_groups if g.get("BranchGroupID") == branch.get("BranchGroupID")]
+            return [g for g in all_groups if _idk(g.get("BranchGroupID")) == _idk(branch.get("BranchGroupID"))]
 
     return []
 
@@ -373,13 +381,13 @@ def get_branch_options(user: dict, branch_group_filter: str = "") -> list:
     all_branches = sc.get_all_records("Branches")
 
     if branch_group_filter:
-        return [b for b in all_branches if b.get("BranchGroupID") == branch_group_filter]
+        return [b for b in all_branches if _idk(b.get("BranchGroupID")) == _idk(branch_group_filter)]
 
     if user.get("Role") == ROLE_ADMIN:
         return all_branches
 
-    group_ids = {g["BranchGroupID"] for g in get_branch_group_options(user)}
-    return [b for b in all_branches if b.get("BranchGroupID") in group_ids]
+    group_ids = {_idk(g["BranchGroupID"]) for g in get_branch_group_options(user)}
+    return [b for b in all_branches if _idk(b.get("BranchGroupID")) in group_ids]
 
 
 def get_zone_options(user: dict, branch_group_filter: str = "", branch_filter: str = "") -> list:
@@ -391,19 +399,19 @@ def get_zone_options(user: dict, branch_group_filter: str = "", branch_filter: s
     all_branches = sc.get_all_records("Branches")
 
     if branch_filter:
-        return [z for z in all_zones if z.get("BranchID") == branch_filter]
+        return [z for z in all_zones if _idk(z.get("BranchID")) == _idk(branch_filter)]
 
     if branch_group_filter:
         scope_branch_ids = {
-            b["BranchID"] for b in all_branches if b.get("BranchGroupID") == branch_group_filter
+            _idk(b["BranchID"]) for b in all_branches if _idk(b.get("BranchGroupID")) == _idk(branch_group_filter)
         }
     elif user.get("Role") == ROLE_ADMIN:
         return all_zones  # Admin ไม่ระบุภาค/สาขา -> เห็นทุกโซน
     else:
-        group_ids = {g["BranchGroupID"] for g in get_branch_group_options(user)}
-        scope_branch_ids = {b["BranchID"] for b in all_branches if b.get("BranchGroupID") in group_ids}
+        group_ids = {_idk(g["BranchGroupID"]) for g in get_branch_group_options(user)}
+        scope_branch_ids = {_idk(b["BranchID"]) for b in all_branches if _idk(b.get("BranchGroupID")) in group_ids}
 
-    return [z for z in all_zones if z.get("BranchID") in scope_branch_ids]
+    return [z for z in all_zones if _idk(z.get("BranchID")) in scope_branch_ids]
 
 
 def filter_by_branch_group_and_zone(records: list, branch_group_filter: str,
@@ -411,15 +419,15 @@ def filter_by_branch_group_and_zone(records: list, branch_group_filter: str,
     """กรอง list ของ Job หรือ Incident (ต้องมีฟิลด์ BranchID/ZoneID) ตามภาค/สาขา/โซนที่เลือก (AND ทั้งหมด)"""
     if branch_group_filter:
         group_branch_ids = {
-            b["BranchID"] for b in sc.get_all_records("Branches")
-            if b.get("BranchGroupID") == branch_group_filter
+            _idk(b["BranchID"]) for b in sc.get_all_records("Branches")
+            if _idk(b.get("BranchGroupID")) == _idk(branch_group_filter)
         }
-        records = [r for r in records if r.get("BranchID") in group_branch_ids]
+        records = [r for r in records if _idk(r.get("BranchID")) in group_branch_ids]
 
     if branch_filter:
-        records = [r for r in records if r.get("BranchID") == branch_filter]
+        records = [r for r in records if _idk(r.get("BranchID")) == _idk(branch_filter)]
 
     if zone_filter:
-        records = [r for r in records if r.get("ZoneID") == zone_filter]
+        records = [r for r in records if _idk(r.get("ZoneID")) == _idk(zone_filter)]
 
     return records

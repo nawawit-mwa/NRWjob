@@ -186,7 +186,10 @@ def get_all_records(sheet_name: str, force_refresh: bool = False) -> list:
     if not force_refresh and sheet_name in _loaded_sheets and not is_stale:
         return _records_cache[sheet_name]
     ws = get_worksheet(sheet_name)
-    records = _with_retry(ws.get_all_records)
+    # numericise_ignore=["all"]: อ่านทุกค่าเป็นข้อความ เหมือนตอน warm_up() (values_batch_get) — เดิม
+    # get_all_records() แปลง "17" -> 17 และ "05" -> 5 (เลข 0 นำหน้าหาย) เฉพาะตอนโหลดซ้ำหลัง cache หมดอายุ
+    # ทำให้ชนิดข้อมูลเปลี่ยนไปมาระหว่าง str/int แล้วการกรองสาขา (เทียบ "17" กับ 17) ไม่เจอข้อมูล (2026-12-11)
+    records = _with_retry(ws.get_all_records, numericise_ignore=["all"])
     _records_cache[sheet_name] = records
     _loaded_sheets.add(sheet_name)
     _loaded_at[sheet_name] = time.time()

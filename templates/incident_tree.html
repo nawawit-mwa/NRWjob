@@ -364,7 +364,7 @@
         <select id="branch_group" name="branch_group" onchange="this.form.branch.value=''; this.form.zone.value=''; this.form.submit()">
           <option value="">— ทุกภาคในขอบเขตของคุณ —</option>
           {% for g in branch_group_options %}
-          <option value="{{ g.BranchGroupID }}" {{ 'selected' if g.BranchGroupID == branch_group_filter }}>{{ g.BranchGroupName }}</option>
+          <option value="{{ g.BranchGroupID }}" {{ 'selected' if g.BranchGroupID|idkey == branch_group_filter|idkey }}>{{ g.BranchGroupName }}</option>
           {% endfor %}
         </select>
       </div>
@@ -373,7 +373,7 @@
         <select id="branch" name="branch" onchange="this.form.zone.value=''; this.form.submit()">
           <option value="">— ทุกสาขาในขอบเขตของคุณ —</option>
           {% for b in branch_options %}
-          <option value="{{ b.BranchID }}" {{ 'selected' if b.BranchID == branch_filter }}>{{ b.BranchName }}</option>
+          <option value="{{ b.BranchID }}" {{ 'selected' if b.BranchID|idkey == branch_filter|idkey }}>{{ b.BranchName }}</option>
           {% endfor %}
         </select>
       </div>
@@ -382,7 +382,7 @@
         <select id="zone" name="zone" onchange="this.form.submit()">
           <option value="">— ทุกโซนในขอบเขตของคุณ —</option>
           {% for z in zone_options %}
-          <option value="{{ z.ZoneID }}" {{ 'selected' if z.ZoneID == zone_filter }}>{{ z.ZoneName }}</option>
+          <option value="{{ z.ZoneID }}" {{ 'selected' if z.ZoneID|idkey == zone_filter|idkey }}>{{ z.ZoneName }}</option>
           {% endfor %}
         </select>
       </div>

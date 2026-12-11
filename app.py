@@ -73,6 +73,7 @@ def _date_display(value):
 
 
 app.jinja_env.filters["date_display"] = _date_display
+app.jinja_env.filters["idkey"] = dashboard_service._idk   # เทียบรหัสสาขา/ภาค/โซน ไม่สน int/str/เลข 0 นำหน้า
 
 
 def _datetime_display(value):
