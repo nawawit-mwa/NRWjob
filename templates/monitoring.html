@@ -173,6 +173,8 @@
   .badge.data_fault{background:var(--purple-soft);color:var(--purple);}
   .nfhigh-tag{display:inline-block;padding:1px 7px;border-radius:99px;font-size:10.5px;font-weight:600;white-space:nowrap;
               background:var(--red-soft);color:var(--red);border:1px solid var(--red);cursor:help;}
+  .job-tag{display:inline-block;padding:1px 7px;border-radius:99px;font-size:10.5px;font-weight:600;white-space:nowrap;
+           background:rgba(7,156,0,.12);color:var(--green);border:1px solid var(--green);}
   .nfhigh-tag.linked{background:transparent;color:var(--text-dim);border-color:var(--text-faint);}
   .badge .bdot{width:6px;height:6px;border-radius:50%;background:currentColor;}
   .delta-pos{color:var(--red);}
@@ -557,6 +559,9 @@ const JOB_API_URL    = 'https://script.google.com/macros/s/AKfycbyDwcnc_RRAaeZ4V
 
 // ---- ปุ่ม "เปิดงาน" ใน tab การดำเนินการ (ทุกคนที่ login) — ใช้ endpoint เดียวกับหน้า MNF ระยะกลาง ----
 const OPEN_JOB_URL = '{{ url_for("rtu_open_job") }}';
+// ฟอร์ม "บันทึกการแจ้งเตือนนี้" (ALT) — ปิดไว้ก่อน 2026-12-11 ตามที่ผู้ใช้สั่ง ใช้ปุ่ม "เปิดงาน" แทน
+// (ALT ที่บันทึกไว้แล้วยังแสดงเป็น "บันทึกข้อมูลแล้ว" ตามเดิม) เปิดกลับ = ตั้งเป็น true
+const ENABLE_ALERT_SAVE = false;
 let currentModalCase = '';
 
 function resetDailyOpenJobForm(){
@@ -610,7 +615,9 @@ function sendDailyOpenJob(force){
       msg.innerHTML = `✅ มีงานสั่งการ: <a href="${data.tree_url}" target="_blank" rel="noopener">${escapeHtml(data.incident_id)}</a>`
         + ` (${data.job_ids.length} งาน: ${escapeHtml(data.job_ids.join(', '))}) — ไปมอบหมายต่อในหน้าติดตามงาน`;
       // อัปเดตตัวนับ/ตัวกรอง "มีงานสั่งการ" และแผงสถานะทันที ไม่ต้องรอรีเฟรช
+      const hadTag = !!linkedIncidentMap[rtuId];
       linkedIncidentMap[rtuId] = data.incident_id;
+      if(!hadTag) document.getElementById('mCode').insertAdjacentHTML('beforeend', jobMarkHtml(rtuId));
       renderKpis(); renderCards(); renderPriority();
       refreshAlertStatusPanel(rtuId);
     })
@@ -1490,7 +1497,7 @@ function nfHighTitle(d){
              + (d.a.nfHighDays!=null ? ` (ค้างมา ${d.a.nfHighDays} วัน)` : ''));
   if(isFinite(d.a.excessPerHour) && d.a.excessPerHour>0)
     parts.push(`ส่วนเกิน ~${d.a.excessPerHour.toFixed(1)} m³/hr (~${Math.round(d.a.estLossPerDay).toLocaleString()} m³/วัน)`);
-  parts.push(linkedIncidentMap[d.code] ? `มีงานแล้ว: ${linkedIncidentMap[d.code]}` : 'ยังไม่มีงานผูก');
+  parts.push(linkedIncidentMap[d.code] ? `มีงานสั่งการ: ${linkedIncidentMap[d.code]}` : 'ยังไม่มีงานสั่งการ');
   return parts.join(' · ');
 }
 
@@ -1498,10 +1505,17 @@ function nfHighTitle(d){
 function nfHighBadgeHtml(d){
   if(!isNfHigh(d)) return '';
   const linked = !!linkedIncidentMap[d.code];
-  return ` <span class="nfhigh-tag${linked?' linked':''}" title="${escapeHtml(nfHighTitle(d))}">⏳ NF สูง${linked?' · มีงานแล้ว':''}</span>`;
+  return ` <span class="nfhigh-tag${linked?' linked':''}" title="${escapeHtml(nfHighTitle(d))}">⏳ NF สูง</span>`;
 }
 
 /** เครื่องหมายเล็ก "บันทึกแล้ว" ต่อท้ายสถานะในตาราง — เฉพาะ RTU ที่มีการบันทึกแจ้งเตือน (ALT) ค้างอยู่ */
+/** ป้าย "มีงานสั่งการ" ต่อท้ายสถานะ (ตาราง/การ์ด/หัว popup) — เฉพาะงานสั่งการที่ยังไม่ปิด (linkedIncidentMap) */
+function jobMarkHtml(code){
+  const incId = linkedIncidentMap[code];
+  if(!incId) return '';
+  return ` <span class="job-tag" title="มีงานสั่งการ ${escapeHtml(incId)}">📋 มีงานสั่งการ</span>`;
+}
+
 function savedMarkHtml(code){
   const altId = savedAlertMap[code];
   if(!altId) return '';
@@ -1542,7 +1556,7 @@ function renderPriority(){
     if(d.a.status==='no_data'){
       const daysTxt = d.a.noDataDays!=null? `${d.a.noDataDays.toFixed(1)} วัน` : '—';
       return `<tr onclick="openModal('${d.code}')">
-        <td><span class="badge no_data"><span class="bdot"></span>${CASE_META.N.icon} ${STATUS_LABEL.no_data}</span>${savedMarkHtml(d.code)}</td>
+        <td><span class="badge no_data"><span class="bdot"></span>${CASE_META.N.icon} ${STATUS_LABEL.no_data}</span>${jobMarkHtml(d.code) || savedMarkHtml(d.code)}</td>
         <td><b>${d.code}</b></td>
         <td class="mono" colspan="4" style="color:var(--gray);">ไม่มีข้อมูลมา ${daysTxt} — สงสัย RTU เสีย/สื่อสารขาด</td>
         <td></td>
@@ -1554,7 +1568,7 @@ function renderPriority(){
     const deltaTxt = noEx ? '—' : `+${d.a.excessPerHour.toFixed(1)} m³/hr`;
     const pctTxt = noEx ? '—' : `+${displayPct(d).toFixed(1)}%`;
     return `<tr onclick="openModal('${d.code}')">
-      <td><span class="badge ${d.a.status}"${d.a.status==='data_fault'?` title="${escapeHtml(d.a.caseReason||'')}"`:''}><span class="bdot"></span>${(CASE_META[d.a.case]||CASE_META.C).icon} ${(CASE_META[d.a.case]||CASE_META.C).label}</span>${d.a.fallbackFromDate?` <span class="mono" style="font-size:10.5px;color:var(--amber);" title="วันล่าสุดข้อมูลไม่สมบูรณ์ ใช้ข้อมูลวันที่ ${escapeHtml(d.a.fallbackFromDate)} แทน">📅เมื่อวาน</span>`:''}${d.a.status!=='data_fault' && d.a.hardThresholdBreached?' <span class="mono" style="font-size:10.5px;color:#e5484d;" title="เกิน Hard Flow Threshold ตรงๆ เตือนทันที">⚡hard</span>':''}${d.a.status!=='data_fault' && d.a.mk.significant?' <span class="mono" style="font-size:10.5px;color:#e8a33d;" title="Mann-Kendall: แนวโน้มเพิ่มขึ้นมีนัยสำคัญ">▲trend</span>':''}${d.a.status!=='data_fault' && d.a.cusumRecentBreach?' <span class="mono" style="font-size:10.5px;color:#e5484d;" title="CUSUM: ฐานการไหลขยับขึ้นถาวรในช่วงล่าสุด">⚑cusum</span>':''}${nfHighBadgeHtml(d)}${savedMarkHtml(d.code)}${d.a.hasRemark?` <span class="mono" style="font-size:10.5px;color:var(--remark);" title="${(d.a.remark.text||d.a.remark.category||'').replace(/"/g,'&quot;')}">📌 remark</span>`:''}</td>
+      <td><span class="badge ${d.a.status}"${d.a.status==='data_fault'?` title="${escapeHtml(d.a.caseReason||'')}"`:''}><span class="bdot"></span>${(CASE_META[d.a.case]||CASE_META.C).icon} ${(CASE_META[d.a.case]||CASE_META.C).label}</span>${d.a.fallbackFromDate?` <span class="mono" style="font-size:10.5px;color:var(--amber);" title="วันล่าสุดข้อมูลไม่สมบูรณ์ ใช้ข้อมูลวันที่ ${escapeHtml(d.a.fallbackFromDate)} แทน">📅เมื่อวาน</span>`:''}${d.a.status!=='data_fault' && d.a.hardThresholdBreached?' <span class="mono" style="font-size:10.5px;color:#e5484d;" title="เกิน Hard Flow Threshold ตรงๆ เตือนทันที">⚡hard</span>':''}${d.a.status!=='data_fault' && d.a.mk.significant?' <span class="mono" style="font-size:10.5px;color:#e8a33d;" title="Mann-Kendall: แนวโน้มเพิ่มขึ้นมีนัยสำคัญ">▲trend</span>':''}${d.a.status!=='data_fault' && d.a.cusumRecentBreach?' <span class="mono" style="font-size:10.5px;color:#e5484d;" title="CUSUM: ฐานการไหลขยับขึ้นถาวรในช่วงล่าสุด">⚑cusum</span>':''}${nfHighBadgeHtml(d)}${jobMarkHtml(d.code) || savedMarkHtml(d.code)}${d.a.hasRemark?` <span class="mono" style="font-size:10.5px;color:var(--remark);" title="${(d.a.remark.text||d.a.remark.category||'').replace(/"/g,'&quot;')}">📌 remark</span>`:''}</td>
       <td><b>${d.code}</b> <!--· ${d.name}--></td>
       <td class="mono">${mnfText(d,' m³/hr')}</td>
       <td class="mono">${d.a.mean.toFixed(1)} ± ${(2*d.a.sd).toFixed(1)}</td>
@@ -1594,7 +1608,7 @@ function renderCards(){
         <div><div class="name">${d.name}</div><div class="code">${d.code}</div></div>
         <span class="badge ${d.a.status}"><span class="bdot"></span>${(CASE_META[d.a.case]||CASE_META.C).icon} ${STATUS_LABEL[d.a.status]}</span>
       </div>
-      ${isNfHigh(d) ? `<div style="margin:2px 0 4px;text-align:right;">${nfHighBadgeHtml(d).trim()}</div>` : ''}
+      ${(isNfHigh(d) || linkedIncidentMap[d.code]) ? `<div style="margin:2px 0 4px;text-align:right;">${isNfHigh(d) ? nfHighBadgeHtml(d).trim() : ''}${jobMarkHtml(d.code)}</div>` : ''}
       <svg viewBox="0 0 200 36" preserveAspectRatio="none"><polyline points="${spark}" fill="none" stroke="${color}" stroke-width="2"/></svg>
       <div class="metrics">
         <span>MNF ปัจจุบัน <span class="mnf">${mnfText(d)}</span></span>
@@ -1655,6 +1669,7 @@ function openModal(code){
   document.getElementById('mCode').textContent = `${d.code} · ${cm.icon} ${cm.label}`;
   document.getElementById('mCode').title = d.a.caseReason || '';
   if(isNfHigh(d)) document.getElementById('mCode').insertAdjacentHTML('beforeend', nfHighBadgeHtml(d));
+  if(linkedIncidentMap[d.code]) document.getElementById('mCode').insertAdjacentHTML('beforeend', jobMarkHtml(d.code));
 
   // ชื่อสาขา — ข้อมูล Monitoring (จาก CSV) ไม่มีข้อมูลสาขาเลย ต้องขอจากฝั่ง NRW Job backend
   // (RTUs -> BranchID -> Branches) เป็น public endpoint เรียกได้ไม่ว่า login หรือไม่
@@ -1731,7 +1746,7 @@ function openModal(code){
     <div class="mkpi"><div class="l">เกณฑ์แจ้งเตือน (+2SD)</div><div class="v mono">${d.a.threshold.toFixed(1)} m³/hr</div></div>
     <div class="mkpi"><div class="l">Mann-Kendall (10 วัน)</div><div class="v mono" style="font-size:13px;">${d.a.mk.trend}</div></div>
     <div class="mkpi"><div class="l">CUSUM</div><div class="v mono" style="font-size:13px;">${d.a.cs.breached?`ตัดเกณฑ์ที่วันหลัง baseline #${d.a.cs.breachIndex+1}`:'ยังไม่ตัดเกณฑ์'}</div></div>
-    ${isNfHigh(d) ? `<div class="mkpi" style="border-color:var(--red);"><div class="l">⏳ NF สูง</div><div class="v mono" style="font-size:13px;color:var(--red);" title="${escapeHtml(nfHighTitle(d))}">ค้าง ${d.a.nfHighDays!=null?d.a.nfHighDays:'—'} วัน · ตั้งแต่ ${formatDateDDMMYYYY(d.a.nfHighSince)}${linkedIncidentMap[d.code]?` · มีงานแล้ว`:''}</div></div>` : ''}
+    ${isNfHigh(d) ? `<div class="mkpi" style="border-color:var(--red);"><div class="l">⏳ NF สูง</div><div class="v mono" style="font-size:13px;color:var(--red);" title="${escapeHtml(nfHighTitle(d))}">ค้าง ${d.a.nfHighDays!=null?d.a.nfHighDays:'—'} วัน · ตั้งแต่ ${formatDateDDMMYYYY(d.a.nfHighSince)}${linkedIncidentMap[d.code]?` · มีงานสั่งการ`:''}</div></div>` : ''}
     <!--<div class="mkpi"><div class="l">Sustained Flow วันนี้</div><div class="v mono" style="font-size:13px;">${d.a.sustainedRunIntervals} จาก 96 intervals${d.a.sustainedFlowBreach?' ⚠️':''}</div></div>-->
     <div class="mkpi"><div class="l">แรงดันตกยืนยัน</div><div class="v mono" style="font-size:13px;">${noPressureData(d)?'— (ไม่มีข้อมูลแรงดัน)':(d.a.pressureDropConfirmed?'ใช่ — ตกร่วมกับ flow สูง':'ไม่พบ')}</div></div>
     ${d.a.goodDays!=null && d.a.windowDays ? `<div class="mkpi"><div class="l">คุณภาพข้อมูล (${d.a.windowDays} วันล่าสุด)</div><div class="v mono" style="font-size:13px;${d.a.goodDays < d.a.windowDays*0.7 ? 'color:var(--amber);' : ''}" title="วันที่ใช้ได้ตามป้ายคุณภาพรายวัน (RTU Tuner) — วันใช้ไม่ได้ไม่ถูกนำไปคำนวณ">ใช้ได้ ${d.a.goodDays}/${d.a.windowDays} วัน</div></div>` : ''}
@@ -2156,15 +2171,14 @@ async function refreshAlertStatusPanel(rtuId){
       document.getElementById('mAlertSavedId').innerHTML = alertLinkHtml(json.alert_id);
       document.getElementById('mAlertSavedDate').textContent = formatDateDDMMYYYY(json.saved_at);
       document.getElementById('mAlertSavedNote').innerHTML = alertNoteLineHtml(json.note);
-    } else {
+    } else if(ENABLE_ALERT_SAVE){
       // ยังไม่เคยบันทึก (หรือบันทึกเดิมถูกยกเลิกไปแล้ว) — โชว์ฟอร์มบันทึกใหม่ได้ตามปกติ
       savePanel.style.display = 'block';
     }
   }catch(e){
     // เช็คสถานะไม่สำเร็จ (เช่น เน็ตหลุด) — ปล่อยให้เห็นฟอร์มบันทึกไว้ก่อน ดีกว่าไม่เห็นอะไรเลย
     // (เฉพาะคนที่มีสิทธิ์เห็นฟอร์มอยู่แล้วเท่านั้น)
-    if(CAN_MANAGE_JOB) savePanel.style.display = 'block';
-    savePanel.style.display = 'block';
+    if(CAN_MANAGE_JOB && ENABLE_ALERT_SAVE) savePanel.style.display = 'block';
   }
 }
 
