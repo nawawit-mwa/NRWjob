@@ -12,6 +12,7 @@ from constants import (
     CONVERSION_NOT_CONVERTED, CONVERSION_PARTIAL, CONVERSION_FULL,
     STATUS_PENDING_ASSIGNMENT, ROLE_LEVELS, ROLE_SECTION_CHIEF,
     ROLE_ADMIN, INCIDENT_EDIT_ROLES, INCIDENT_STATUS_NEW, INCIDENT_STATUS_CLOSED,
+    ENABLED_JOB_TYPE_IDS,
 )
 
 
@@ -65,28 +66,55 @@ def create_incident(incident_type: str, description: str, severity: str, reporte
     return incident_id
 
 
-def convert_incident_to_jobs(incident_id: str, job_type_ids: list, user: dict) -> list:
+def get_enabled_job_types():
+    """ประเภทงานที่เปิดให้เลือกตอนเปิดงาน ตาม ENABLED_JOB_TYPE_IDS (เรียงตามลำดับใน list นั้น)
+    คืน (job_types, missing_ids) — missing_ids = ID ที่ตั้งไว้แต่ยังไม่มีแถวใน sheet JobTypes
+    ENABLED_JOB_TYPE_IDS ว่าง = เปิดทุกประเภทเหมือนเดิม"""
+    all_types = sc.get_all_records("JobTypes")
+    if not ENABLED_JOB_TYPE_IDS:
+        return all_types, []
+    by_id = {str(jt.get("JobTypeID")): jt for jt in all_types}
+    job_types = [by_id[i] for i in ENABLED_JOB_TYPE_IDS if i in by_id]
+    missing = [i for i in ENABLED_JOB_TYPE_IDS if i not in by_id]
+    return job_types, missing
+
+
+def is_job_type_enabled(job_type_id: str) -> bool:
+    return not ENABLED_JOB_TYPE_IDS or str(job_type_id) in ENABLED_JOB_TYPE_IDS
+
+
+def convert_incident_to_jobs(incident_id: str, job_type_ids: list, user: dict,
+                             check_role: bool = True) -> list:
     """แปลงเหตุการณ์เป็นงาน - เลือกได้หลาย JobType พร้อมกัน สร้าง 1 Job ต่อ 1 JobType
     สิทธิ์: หัวหน้า (ส่วน) ขึ้นไป (RoleLevel <= ROLE_SECTION_CHIEF's level)
+    check_role=False: ข้ามการเช็คระดับ — ใช้กับปุ่ม "เปิดงาน" บนหน้ากราฟ ที่ให้ทุกคนที่ login เปิดงานได้
+    รับเฉพาะประเภทงานที่เปิดใช้ (ENABLED_JOB_TYPE_IDS) — เช็คทั้งหมดก่อนสร้าง กันสร้างไปครึ่งเดียว
     คืน list ของ JobID ที่สร้าง"""
-    if role_level(user.get("Role")) > ROLE_LEVELS[ROLE_SECTION_CHIEF]:
+    if check_role and role_level(user.get("Role")) > ROLE_LEVELS[ROLE_SECTION_CHIEF]:
         raise PermissionError("ไม่มีสิทธิ์แปลงเหตุการณ์เป็นงาน (ต้องระดับหัวหน้าส่วนขึ้นไป)")
+    not_enabled = [j for j in job_type_ids if not is_job_type_enabled(j)]
+    if not_enabled:
+        raise ValueError(f"ประเภทงาน {', '.join(not_enabled)} ยังไม่เปิดให้ใช้")
 
     incident = sc.find_one("Incidents", "IncidentID", incident_id)
     if not incident:
         raise ValueError("ไม่พบเหตุการณ์นี้")
 
     branch_id = incident["BranchID"]
-    created_job_ids = []
-
+    # หาส่วนงานรับผิดชอบให้ครบทุกประเภทก่อน แล้วค่อยเขียน — ถ้าขาดตัวไหนจะไม่สร้างงานค้างไว้ครึ่งเดียว
+    sections = {}
     for job_type_id in job_type_ids:
         section = org_service.find_section_for_job(branch_id, job_type_id)
         if section is None:
             raise ValueError(
                 f"สาขา {branch_id} ยังไม่มีส่วนงานรองรับ JobType={job_type_id} "
-                f"(ตรวจสอบ Divisions/Sections ให้ครบตามแม่แบบ)"
+                f"(ตรวจสอบ SectionTypes/Divisions/Sections ให้ครบตามแม่แบบ)"
             )
+        sections[job_type_id] = section
+    created_job_ids = []
 
+    for job_type_id in job_type_ids:
+        section = sections[job_type_id]
         job_id = sc.next_id("Jobs", "JobID", "JOB-")
         sc.append_row("Jobs", {
             "JobID": job_id,

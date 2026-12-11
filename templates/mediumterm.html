@@ -98,6 +98,20 @@
     padding:7px 10px; border:1px solid var(--line); border-radius:6px; font-family:var(--font-ui);
     font-size:0.82rem; }
   .mt-remark-form input[type="text"] { flex:1; min-width:160px; }
+  .mt-openjob { border-top:1px solid var(--line); padding-top:14px; margin-top:4px; }
+  .mt-openjob .btn-primary { width:auto; padding:8px 16px; white-space:nowrap; }
+  .mt-openjob-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+  .mt-openjob-form { display:none; margin-top:10px; }
+  .mt-openjob-form.open { display:block; }
+  .mt-openjob-types { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:4px 14px; margin:6px 0 10px; }
+  .mt-openjob-types label { display:flex; align-items:center; gap:6px; font-size:0.85rem; cursor:pointer; }
+  .mt-openjob-types input { width:auto; margin:0; }
+  .mt-openjob-row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .mt-openjob-row textarea { flex:1; min-width:220px; font-family:inherit; font-size:0.85rem; padding:6px 10px; border:1px solid var(--line); border-radius:8px; }
+  .mt-openjob-row select { font-family:inherit; font-size:0.85rem; padding:6px 8px; border:1px solid var(--line); border-radius:8px; }
+  .mt-openjob-msg { font-size:0.82rem; margin-top:8px; }
+  .mt-openjob-msg.ok { color:var(--mwa-green); font-weight:600; }
+  .mt-openjob-msg.err { color:var(--danger); }
   .mt-remark-history { margin-top:14px; border-top:1px solid var(--line); padding-top:10px; }
   .mt-remark-item { font-size:0.8rem; padding:6px 0; border-bottom:1px dashed var(--line); }
   .mt-remark-item:last-child { border-bottom:none; }
@@ -257,30 +271,39 @@
       </div>
     </div>
 
-    {% if can_add_remark %}
-    <div class="pp-actions" style="border-top:1px solid var(--line); padding-top:14px;">
-      <div style="font-size:0.85rem; font-weight:700;">บันทึกเหตุผล (remark)</div>
-      <form class="mt-remark-form" id="mtRemarkForm">
-        <input type="hidden" id="mtRemarkRtuId" value="">
-        {% if user %}
-        <input type="hidden" id="mtRemarkRecordedBy" value="{{ user.Name }}">
-        <span class="mt-popup-sub" style="margin:0; align-self:center;">บันทึกในชื่อ: <b>{{ user.Name }}</b></span>
-        {% else %}
-        <input type="text" id="mtRemarkRecordedBy" placeholder="ชื่อผู้บันทึก" required style="min-width:140px;">
-        {% endif %}
-        <select id="mtRemarkReason" required>
-          {% for r in reason_categories %}
-          <option value="{{ r }}">{{ r }}</option>
+    {# ปุ่ม "เปิดงาน" แทนฟอร์ม "บันทึกเหตุผล (remark)" เดิม (ผู้ใช้ขอ 2026-12-11) — ทุกคนที่ login กดได้ #}
+    <div class="mt-openjob">
+      {% if user %}
+      <div class="mt-openjob-head">
+        <div style="font-size:0.85rem; font-weight:700;">เปิดงานจาก DMA นี้</div>
+        <button type="button" class="btn-primary btn-sm" id="mtOpenJobToggle">＋ เปิดงาน</button>
+      </div>
+      <div class="mt-openjob-form" id="mtOpenJobForm">
+        {% if open_job_types %}
+        <div class="mt-popup-sub" style="margin:0;">เลือกงานที่จะเปิด (สร้าง 1 งานต่อ 1 ข้อ แล้วไปมอบหมายต่อในหน้าติดตามงาน)</div>
+        <div class="mt-openjob-types" id="mtOpenJobTypes">
+          {% for jt in open_job_types %}
+          <label><input type="checkbox" value="{{ jt.JobTypeID }}" {{ 'checked' if loop.first }}> {{ jt.JobTypeName }}</label>
           {% endfor %}
-        </select>
-        <input type="date" id="mtRemarkEventDate" required title="วันที่เกิดเหตุการณ์">
-        <input type="text" id="mtRemarkDetail" placeholder="รายละเอียดเพิ่มเติม (ถ้ามี)">
-        <button type="submit" class="btn-primary btn-sm">บันทึก</button>
-      </form>
+        </div>
+        <div class="mt-openjob-row">
+          <textarea id="mtOpenJobDesc" rows="2" placeholder="รายละเอียด (ถ้าไม่กรอก ระบบใส่ชื่อ DMA ให้)"></textarea>
+          <select id="mtOpenJobSeverity" title="ความรุนแรง">
+            <option value="สูง">สูง</option>
+            <option value="กลาง" selected>กลาง</option>
+            <option value="ต่ำ">ต่ำ</option>
+          </select>
+          <button type="button" class="btn-primary btn-sm" id="mtOpenJobSubmit">ยืนยันเปิดงาน</button>
+        </div>
+        {% else %}
+        <div class="mt-openjob-msg err">ยังไม่มีประเภทงานที่เปิดใช้ใน Sheet JobTypes — ให้ Admin เพิ่มก่อน</div>
+        {% endif %}
+        <div class="mt-openjob-msg" id="mtOpenJobMsg"></div>
+      </div>
+      {% else %}
+      <p class="mt-popup-sub" style="margin:0;">เข้าสู่ระบบเพื่อเปิดงาน</p>
+      {% endif %}
     </div>
-    {% else %}
-    <p class="mt-popup-sub">เข้าสู่ระบบเพื่อบันทึก remark</p>
-    {% endif %}
 
     <div class="mt-remark-history" id="mtRemarkHistory"></div>
 
@@ -302,6 +325,8 @@
   const REMARKS_LATEST_URL = "{{ url_for('mediumterm_remarks_latest') }}";
   const REMARKS_FOR_RTU_URL = "{{ url_for('mediumterm_remarks_for_rtu', rtu_id='__ID__') }}";
   const SAVE_REMARK_URL = "{{ url_for('mediumterm_save_remark') }}";
+  const OPEN_JOB_URL = "{{ url_for('mediumterm_open_job') }}";
+  const OPEN_JOB_SOURCE = {{ ('60 วัน' if active_page == 'mediumterm_60d' else 'เทียบ ก.ย.')|tojson }};
   // ไฟล์ static ธรรมดา (เหมือน SUMMARY_CSV_URL) ไม่ใช่ route — เขียน/คัดลอกโดย fetch_baseline_data.py
   // (เขียนใน output/) + compute_weekly_trend.py (คัดลอกไป static/data/ พร้อมไฟล์ mediumterm_*.csv อื่นๆ
   // ตอนรันสัปดาห์ละครั้ง) ยังไม่มีไฟล์นี้ก็ได้ — fetchJsonSafe คืน {} เฉยๆ ไม่ error ทั้งหน้า
@@ -811,6 +836,7 @@
     const eventDateInput = document.getElementById("mtRemarkEventDate");
     if (eventDateInput) eventDateInput.value = new Date().toISOString().slice(0, 10); // default = วันนี้
     loadRemarkHistory(dmaCode);
+    resetOpenJobForm();
     updatePopupNav();
 
     document.getElementById("mtPopupOverlay").classList.add("open");
@@ -898,6 +924,74 @@
         .catch(() => alert("เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง"));
     });
   }
+
+  // ---- ปุ่ม "เปิดงาน" ใน popup ----
+  function resetOpenJobForm() {
+    const form = document.getElementById("mtOpenJobForm");
+    if (!form) return;
+    form.classList.remove("open");
+    const msg = document.getElementById("mtOpenJobMsg");
+    msg.className = "mt-openjob-msg"; msg.innerHTML = "";
+    const desc = document.getElementById("mtOpenJobDesc");
+    if (desc) desc.value = "";
+    const btn = document.getElementById("mtOpenJobSubmit");
+    if (btn) { btn.disabled = false; btn.textContent = "ยืนยันเปิดงาน"; }
+    document.querySelectorAll("#mtOpenJobTypes input").forEach((cb, i) => { cb.checked = i === 0; });
+  }
+
+  function sendOpenJob(force) {
+    const dmaCode = currentPopupDma;
+    const btn = document.getElementById("mtOpenJobSubmit");
+    const msg = document.getElementById("mtOpenJobMsg");
+    const ids = Array.from(document.querySelectorAll("#mtOpenJobTypes input:checked")).map(cb => cb.value);
+    if (!dmaCode) return;
+    if (!ids.length) { msg.className = "mt-openjob-msg err"; msg.textContent = "กรุณาเลือกงานอย่างน้อย 1 งาน"; return; }
+    btn.disabled = true; btn.textContent = "กำลังเปิดงาน...";
+    msg.className = "mt-openjob-msg"; msg.textContent = "";
+    fetch(OPEN_JOB_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
+      body: JSON.stringify({
+        dma_code: dmaCode, job_type_ids: ids, source_page: OPEN_JOB_SOURCE,
+        description: document.getElementById("mtOpenJobDesc").value,
+        severity: document.getElementById("mtOpenJobSeverity").value,
+        force: force ? "1" : "",
+      }),
+    })
+      .then(r => r.json().catch(() => ({ success: false, error: "เซิร์ฟเวอร์ตอบกลับผิดรูปแบบ" })))
+      .then(data => {
+        if (data.needs_confirm) {
+          btn.disabled = false; btn.textContent = "ยืนยันเปิดงาน";
+          if (confirm(`DMA ${dmaCode} มีงานที่ยังไม่ปิดอยู่แล้ว: ${data.incident_ids.join(", ")}\nต้องการเปิดงานใหม่เพิ่มอีกใช่หรือไม่?`)) {
+            sendOpenJob(true);
+          }
+          return;
+        }
+        if (!data.success) {
+          btn.disabled = false; btn.textContent = "ยืนยันเปิดงาน";
+          msg.className = "mt-openjob-msg err";
+          msg.textContent = data.login_required ? "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่" : (data.error || "เปิดงานไม่สำเร็จ");
+          return;
+        }
+        btn.textContent = "เปิดงานแล้ว";
+        msg.className = "mt-openjob-msg ok";
+        msg.innerHTML = `✅ เปิดงานแล้ว: <a href="${data.tree_url}" target="_blank" rel="noopener">${data.incident_id}</a>` +
+          ` (${data.job_ids.length} งาน: ${data.job_ids.join(", ")}) — ไปมอบหมายต่อในหน้าติดตามงาน`;
+      })
+      .catch(() => {
+        btn.disabled = false; btn.textContent = "ยืนยันเปิดงาน";
+        msg.className = "mt-openjob-msg err"; msg.textContent = "เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง";
+      });
+  }
+
+  const openJobToggle = document.getElementById("mtOpenJobToggle");
+  if (openJobToggle) {
+    openJobToggle.addEventListener("click", () => {
+      document.getElementById("mtOpenJobForm").classList.toggle("open");
+    });
+  }
+  const openJobSubmit = document.getElementById("mtOpenJobSubmit");
+  if (openJobSubmit) openJobSubmit.addEventListener("click", () => sendOpenJob(false));
 
   // แผงตั้งค่า Baseline (รายการ baseline / สร้างคำสั่ง fetch_baseline_data.py / วิธีตั้งใช้งาน) ย้ายไปหน้าแยก
   // /mediumterm/baseline ทั้งหมดแล้ว — เหลือแค่ renderUpdateInfoPopup() ด้านบนกับลิงก์ในย่อหน้าแนะนำ

@@ -44,6 +44,31 @@
   .filter-bar .field { margin-bottom: 0; min-width: 190px; flex: 1; }
   .filter-bar .clear-link { font-size: 0.85rem; color: var(--mwa-green); font-weight: 600; white-space: nowrap; }
 
+  /* ===== DMA ที่เฝ้าดู ===== */
+  .watch-field { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .watch-toggle {
+    display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 8px;
+    border: 1px solid var(--line); background: #fff; color: var(--ink); font: inherit; font-size: 0.85rem;
+    font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer;
+  }
+  .watch-toggle.on { background: var(--mwa-sky); border-color: var(--mwa-sky); color: #fff; }
+  .watch-toggle.disabled { opacity: 0.5; cursor: not-allowed; }
+  .watch-manage-btn {
+    background: none; border: none; padding: 0; cursor: pointer; font: inherit; font-size: 0.85rem;
+    font-weight: 600; color: var(--mwa-navy); text-decoration: underline; white-space: nowrap;
+  }
+  .watch-note { font-size: 0.8rem; color: var(--ink-soft); margin-top: 8px; }
+  .watch-note.warn { color: var(--danger); }
+  .watch-box { max-width: 560px; }
+  .watch-box .watch-search { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 0.85rem; margin-bottom: 8px; }
+  .watch-box .watch-tools { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; color: var(--ink-soft); margin-bottom: 6px; }
+  .watch-box .watch-tools button { background: none; border: none; padding: 0; cursor: pointer; font: inherit; color: var(--mwa-navy); text-decoration: underline; margin-left: 10px; }
+  .watch-list { max-height: 52vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; }
+  .watch-group-label { font-size: 0.76rem; font-weight: 700; color: var(--ink-soft); margin: 10px 0 4px; }
+  .watch-item { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 0.86rem; cursor: pointer; }
+  .watch-item input { width: auto; margin: 0; }
+  .watch-box .watch-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+
   .table-scroll { overflow-x: auto; }
   .table-scroll th, .table-scroll td { padding: 10px 10px; }
   .table-scroll td.wrap { white-space: normal; min-width: 120px; }
@@ -333,6 +358,7 @@
     <form method="get" class="filter-bar">
       <input type="hidden" name="tab" value="tree">
       <input type="hidden" name="view" value="{{ view }}">
+      {% if watch_only %}<input type="hidden" name="watch" value="1">{% endif %}
       <div class="field">
         <label for="branch_group">ภาค (กลุ่มสาขา)</label>
         <select id="branch_group" name="branch_group" onchange="this.form.branch.value=''; this.form.zone.value=''; this.form.submit()">
@@ -360,11 +386,115 @@
           {% endfor %}
         </select>
       </div>
+      <div class="field watch-field" style="flex: 0 0 auto; min-width: 0;">
+        {% set watch_args = filter_args.copy() %}
+        {% if watch_only %}{% set _ = watch_args.pop('watch', None) %}{% else %}{% set _ = watch_args.update({'watch': '1'}) %}{% endif %}
+        {% if watchlist_ready and (watch_zone_ids or watch_only) %}
+        <a class="watch-toggle {{ 'on' if watch_only }}"
+           href="{{ url_for('incident_tree', tab='tree', view=view, **watch_args) }}"
+           title="{{ 'คลิกเพื่อดูทุก DMA' if watch_only else 'คลิกเพื่อกรองเฉพาะ DMA ที่เฝ้าดู' }}">
+          ★ เฉพาะ DMA ที่เฝ้าดู ({{ watch_zone_ids|length }})
+        </a>
+        {% else %}
+        <span class="watch-toggle disabled" title="ยังไม่ได้เลือก DMA ที่เฝ้าดู">★ เฉพาะ DMA ที่เฝ้าดู (0)</span>
+        {% endif %}
+        {% if watchlist_ready %}
+        <button type="button" class="watch-manage-btn"
+                onclick="document.getElementById('watchPopup').classList.add('open')">เลือก DMA ที่เฝ้าดู</button>
+        {% endif %}
+      </div>
       {% if filter_args %}
       <a class="clear-link" href="{{ url_for('incident_tree', tab='tree', view=view) }}">ล้างตัวกรอง ✕</a>
       {% endif %}
     </form>
+    {% if not watchlist_ready %}
+    <div class="watch-note warn">ใช้ "DMA ที่เฝ้าดู" ยังไม่ได้ — ต้องสร้าง tab <b>DmaWatchlist</b> ใน Google Sheet ก่อน (หัวตาราง: UserID | ZoneIDs | UpdatedAt)</div>
+    {% elif watch_only and not watch_zone_ids %}
+    <div class="watch-note">ยังไม่ได้เลือก DMA ที่เฝ้าดู — กด "เลือก DMA ที่เฝ้าดู" เพื่อเพิ่ม</div>
+    {% endif %}
   </div>
+
+  {% if watchlist_ready %}
+  <div class="job-popup-overlay" id="watchPopup">
+    <div class="job-popup-box watch-box">
+      <button type="button" class="job-popup-close"
+              onclick="document.getElementById('watchPopup').classList.remove('open')">✕</button>
+      <h3>เลือก DMA ที่เฝ้าดู</h3>
+      <form method="post" action="{{ url_for('watchlist_save') }}" style="display:block;">
+        <input type="hidden" name="next" value="{{ url_for('incident_tree', tab='tree', view=view, **filter_args) }}">
+        <input type="text" class="watch-search" id="watchSearch" placeholder="ค้นหาชื่อ DMA / สาขา" autocomplete="off">
+        <div class="watch-tools">
+          <span>เลือกแล้ว <b id="watchCount">0</b> DMA</span>
+          <span><button type="button" id="watchShowSelected">ดูเฉพาะที่เลือก</button><button type="button" id="watchClearAll">ล้างทั้งหมด</button></span>
+        </div>
+        <div class="watch-list" id="watchList">
+          {% set ns = namespace(branch=None) %}
+          {% for z in watch_options %}
+            {% set bname = branch_name_map.get(z.BranchID) or 'ไม่ระบุสาขา' %}
+            {% if bname != ns.branch %}
+              {% set ns.branch = bname %}
+              <div class="watch-group-label" data-group="{{ bname }}">{{ bname }}</div>
+            {% endif %}
+            <label class="watch-item" data-group="{{ bname }}" data-text="{{ (z.ZoneName ~ ' ' ~ z.ZoneID ~ ' ' ~ bname)|lower }}">
+              <input type="checkbox" name="zone_ids" value="{{ z.ZoneID }}" {{ 'checked' if z.ZoneID in watch_zone_ids }}>
+              <span>{{ z.ZoneName }}</span>
+            </label>
+          {% else %}
+            <div class="empty-state">ไม่มี DMA ในขอบเขตของคุณ</div>
+          {% endfor %}
+        </div>
+        <div class="watch-actions">
+          <button type="button" class="btn-sm" onclick="document.getElementById('watchPopup').classList.remove('open')">ยกเลิก</button>
+          <button type="submit" class="btn-sm assign">บันทึก</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <script>
+  (function () {
+    var list = document.getElementById('watchList');
+    if (!list) return;
+    var search = document.getElementById('watchSearch');
+    var countEl = document.getElementById('watchCount');
+    var onlySelectedBtn = document.getElementById('watchShowSelected');
+    var onlySelected = false;
+    var boxes = list.querySelectorAll('input[name="zone_ids"]');
+
+    function refresh() {
+      var q = (search.value || '').trim().toLowerCase();
+      var visibleGroups = {};
+      var n = 0;
+      list.querySelectorAll('.watch-item').forEach(function (item) {
+        var cb = item.querySelector('input');
+        if (cb.checked) n++;
+        var show = (!q || item.dataset.text.indexOf(q) !== -1) && (!onlySelected || cb.checked);
+        item.style.display = show ? '' : 'none';
+        if (show) visibleGroups[item.dataset.group] = true;
+      });
+      list.querySelectorAll('.watch-group-label').forEach(function (g) {
+        g.style.display = visibleGroups[g.dataset.group] ? '' : 'none';
+      });
+      countEl.textContent = n;
+    }
+
+    search.addEventListener('input', refresh);
+    boxes.forEach(function (cb) { cb.addEventListener('change', refresh); });
+    onlySelectedBtn.addEventListener('click', function () {
+      onlySelected = !onlySelected;
+      onlySelectedBtn.textContent = onlySelected ? 'ดูทั้งหมด' : 'ดูเฉพาะที่เลือก';
+      refresh();
+    });
+    document.getElementById('watchClearAll').addEventListener('click', function () {
+      boxes.forEach(function (cb) { cb.checked = false; });
+      refresh();
+    });
+    document.getElementById('watchPopup').addEventListener('click', function (e) {
+      if (e.target === this) this.classList.remove('open');
+    });
+    refresh();
+  })();
+  </script>
+  {% endif %}
 
   <div class="section-title">
     {% if view == 'waiting' %}เหตุการณ์ที่มีงานรอมอบหมาย

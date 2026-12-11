@@ -21,6 +21,7 @@ import org_service
 import remark_service
 import sheets_client as sc
 import trend_remark_service
+import watchlist_service
 from constants import (
     ROLE_ADMIN, ROLE_DEPUTY_GOVERNOR, ROLE_ASSISTANT_GOVERNOR, ASSIGNER_ROLES,
     ROLE_ENGINEER, ROLE_LEVELS, ROLE_FIELD_TECH, ROLE_CONTRACTOR,
@@ -191,6 +192,7 @@ def mediumterm_trend():
     ผ่าน user เพื่อเลือกว่าจะเชื่อชื่อจาก session หรือรับชื่อที่พิมพ์เองจากฟอร์ม (ดู mediumterm_save_remark)"""
     user = get_optional_user()
     can_add_remark = True
+    open_job_types = _open_job_types_safe() if user else []
 
     branch_groups = sc.get_all_records("BranchGroups")
     branches = sc.get_all_records("Branches")
@@ -200,6 +202,7 @@ def mediumterm_trend():
         can_add_remark=can_add_remark,
         branch_groups=branch_groups, branches=branches,
         reason_categories=trend_remark_service.REASON_CATEGORIES,
+        open_job_types=open_job_types,
     )
 
 
@@ -228,6 +231,7 @@ def mediumterm_60d_trend():
     เป็นแค่หัวข้อกว้างๆ ของหน้า"""
     user = get_optional_user()
     can_add_remark = True
+    open_job_types = _open_job_types_safe() if user else []
 
     branch_groups = sc.get_all_records("BranchGroups")
     branches = sc.get_all_records("Branches")
@@ -237,11 +241,100 @@ def mediumterm_60d_trend():
         can_add_remark=can_add_remark,
         branch_groups=branch_groups, branches=branches,
         reason_categories=trend_remark_service.REASON_CATEGORIES,
+        open_job_types=open_job_types,
         page_title="การเปลี่ยนแปลงน้ำเข้า/MNF ช่วง 60 วัน — Smart NRW",
         page_heading="การเปลี่ยนแปลงกราฟน้ำเข้าและ MNF ล่าสุด ช่วง 60 วัน",
         summary_csv_filename=f"mediumterm_dma_summary{SECONDARY_BASELINE_SUFFIX}.csv",
         envelope_csv_filename=f"mediumterm_hourly_envelope{SECONDARY_BASELINE_SUFFIX}.csv",
     )
+
+
+def _open_job_types_safe():
+    """ประเภทงานสำหรับฟอร์ม "เปิดงาน" ใน popup กราฟ — โหลดไม่ได้ก็คืน [] (หน้ากราฟยังเปิดได้ปกติ)"""
+    try:
+        return incident_service.get_enabled_job_types()[0]
+    except Exception as e:
+        print(f"[open_job_types] โหลด JobTypes ไม่สำเร็จ: {e}")
+        return []
+
+
+def _find_rtu_for_dma(dma_code: str):
+    """dma_code ในไฟล์ mediumterm = RTUID (บางแถวอาจเป็น RTUName) — คืนแถว RTUs หรือ None"""
+    code = str(dma_code or "").strip()
+    if not code:
+        return None
+    return sc.find_one("RTUs", "RTUID", code) or sc.find_one("RTUs", "RTUName", code)
+
+
+@app.route("/mediumterm/open-job", methods=["POST"])
+@login_required
+def mediumterm_open_job():
+    """ปุ่ม "เปิดงาน" ใน popup กราฟ (ติดตาม MNF ช่วง 60 วัน / เทียบ ก.ย.) — สร้างเหตุการณ์ของ DMA นี้
+    พร้อมงานตามประเภทที่ติ๊กในครั้งเดียว ทุกคนที่ login กดได้ (ผู้ใช้กำหนด 2026-12-11)
+    ถ้า DMA นี้มีเหตุการณ์ที่ยังไม่ปิดอยู่แล้ว ตอบ needs_confirm ก่อน (ฝั่งหน้าเว็บถามยืนยันแล้วส่ง force=1 มาใหม่)"""
+    user = request.current_user
+    data = request.get_json(silent=True) or request.form
+    dma_code = str(data.get("dma_code", "")).strip()
+    job_type_ids = data.get("job_type_ids") or []
+    if isinstance(job_type_ids, str):
+        job_type_ids = [job_type_ids]
+    job_type_ids = list(dict.fromkeys(str(j).strip() for j in job_type_ids if str(j).strip()))
+    description = str(data.get("description", "")).strip()
+    severity = str(data.get("severity", "กลาง")).strip()
+    if severity not in ("สูง", "กลาง", "ต่ำ"):
+        severity = "กลาง"
+    force = str(data.get("force", "")) in ("1", "true", "True")
+    source_page = str(data.get("source_page", "")).strip()
+
+    if not dma_code:
+        return jsonify(success=False, error="ไม่ระบุ DMA"), 400
+    if not job_type_ids:
+        return jsonify(success=False, error="กรุณาเลือกงานอย่างน้อย 1 งาน"), 400
+
+    try:
+        rtu = _find_rtu_for_dma(dma_code)
+        if not rtu:
+            return jsonify(success=False, error=f"ไม่พบ DMA {dma_code} ในตาราง RTUs"), 400
+        not_enabled = [j for j in job_type_ids if not incident_service.is_job_type_enabled(j)]
+        if not_enabled:
+            return jsonify(success=False, error=f"ประเภทงาน {', '.join(not_enabled)} ยังไม่เปิดให้ใช้"), 400
+
+        rtu_id = str(rtu.get("RTUID")).strip()
+        if not force:
+            open_same = [
+                i for i in sc.find_many("Incidents", "RTUID", rtu_id)
+                if i.get("Status") != "ปิดแล้ว"
+            ]
+            if open_same:
+                return jsonify(success=False, needs_confirm=True,
+                               incident_ids=[i["IncidentID"] for i in open_same])
+
+        # หาส่วนงานรับผิดชอบให้ครบก่อนสร้างเหตุการณ์ — กันได้เหตุการณ์เปล่าที่ไม่มีงาน
+        branch_id = str(rtu.get("BranchID", "")).strip()
+        for j in job_type_ids:
+            if org_service.find_section_for_job(branch_id, j) is None:
+                return jsonify(success=False, error=(
+                    f"สาขา {branch_id} ยังไม่มีส่วนงานรองรับประเภทงาน {j} "
+                    f"(ตรวจ SectionTypes/Divisions/Sections)")), 400
+
+        incident_id = incident_service.create_incident(
+            incident_type="MNF/น้ำเข้าเพิ่มขึ้น" + (f" ({source_page})" if source_page else ""),
+            description=description or f"เปิดงานจากกราฟ DMA {dma_code}",
+            severity=severity,
+            reported_by=user["UserID"],
+            source="กราฟ MNF ระยะกลาง",
+            rtu_id=rtu_id,
+        )
+        job_ids = incident_service.convert_incident_to_jobs(
+            incident_id, job_type_ids, user, check_role=False)
+    except (PermissionError, ValueError) as e:
+        return jsonify(success=False, error=str(e)), 400
+    except Exception as e:
+        print(f"[mediumterm_open_job] เปิดงานไม่สำเร็จ: {type(e).__name__}: {e}")
+        return jsonify(success=False, error=f"เปิดงานไม่สำเร็จ: {e}"), 500
+
+    return jsonify(success=True, incident_id=incident_id, job_ids=job_ids,
+                   tree_url=url_for("incident_tree", incident_id=incident_id) + "#tree")
 
 
 @app.route("/mediumterm/baseline")
@@ -509,13 +602,14 @@ def convert_incident(incident_id):
             except (PermissionError, ValueError) as e:
                 flash(str(e), "error")
 
-    job_types = sc.get_all_records("JobTypes")
+    job_types, missing_job_type_ids = incident_service.get_enabled_job_types()
     zone_name_map = {z["ZoneID"]: z["ZoneName"] for z in sc.get_all_records("Zones")}
     branch_name_map = {b["BranchID"]: b["BranchName"] for b in sc.get_all_records("Branches")}
     zones = sc.get_all_records("Zones")
     incident_permissions = incident_service.get_incident_permissions(incident, user)
     return render_template("convert_incident.html", user=user, active_page="new_incident",
                             incident=incident, job_types=job_types,
+                            missing_job_type_ids=missing_job_type_ids,
                             zone_name_map=zone_name_map, branch_name_map=branch_name_map,
                             zones=zones, incident_permissions=incident_permissions)
 
@@ -713,16 +807,28 @@ def incident_tree():
     branch_group_filter = request.args.get("branch_group", "")
     branch_filter = request.args.get("branch", "")
     zone_filter = request.args.get("zone", "")
+    watch_only = request.args.get("watch", "") == "1"   # กรองเฉพาะ DMA ในรายการเฝ้าดูของผู้ใช้คนนี้
     view = request.args.get("view", "open")
     if view not in ("open", "waiting", "overdue", "closed"):
         view = "open"
     filter_args = {k: v for k, v in (("branch_group", branch_group_filter), ("branch", branch_filter),
-                                     ("zone", zone_filter)) if v}
+                                     ("zone", zone_filter), ("watch", "1" if watch_only else "")) if v}
+
+    # ---- รายการ DMA ที่เฝ้าดู (tab DmaWatchlist) — ยังไม่สร้าง tab = ใช้งานส่วนนี้ไม่ได้ แต่หน้าอื่นยังปกติ ----
+    watchlist_ready = True
+    try:
+        watch_zone_ids = watchlist_service.get_watchlist(user["UserID"])
+    except ValueError:
+        watchlist_ready = False
+        watch_zone_ids = []
+    watch_zone_set = set(watch_zone_ids)
 
     all_visible_incidents = dashboard_service.get_dashboard_incidents(user)
     incident_ids_visible = {i["IncidentID"] for i in all_visible_incidents}  # ใช้เช็คสิทธิ์เข้าดู (รวมที่ปิดแล้ว)
     scoped_incidents = dashboard_service.filter_by_branch_group_and_zone(
         all_visible_incidents, branch_group_filter, branch_filter, zone_filter)
+    if watch_only:
+        scoped_incidents = [i for i in scoped_incidents if i.get("ZoneID") in watch_zone_set]
     incident_stats = dashboard_service.get_incident_job_stats(scoped_incidents, today)
     open_incidents = dashboard_service.filter_active_incidents(scoped_incidents)
     closed_incidents = [i for i in scoped_incidents if i not in open_incidents]
@@ -793,6 +899,12 @@ def incident_tree():
     zone_name_map = {z["ZoneID"]: z["ZoneName"] for z in zones}
     branch_name_map = {b["BranchID"]: b["BranchName"] for b in sc.get_all_records("Branches")}
 
+    # ตัวเลือกใน popup จัดการรายการเฝ้าดู: ทุก DMA ในขอบเขตของผู้ใช้ จัดกลุ่มตามสาขา
+    watch_options = sorted(
+        dashboard_service.get_zone_options(user),
+        key=lambda z: (branch_name_map.get(z.get("BranchID"), ""), str(z.get("ZoneName", ""))),
+    )
+
     return render_template(
         "incident_tree.html",
         user=user,
@@ -805,6 +917,10 @@ def incident_tree():
         branch_group_filter=branch_group_filter,
         branch_filter=branch_filter,
         zone_filter=zone_filter,
+        watch_only=watch_only,
+        watchlist_ready=watchlist_ready,
+        watch_zone_ids=watch_zone_ids,
+        watch_options=watch_options,
         branch_group_options=dashboard_service.get_branch_group_options(user),
         branch_options=dashboard_service.get_branch_options(user, branch_group_filter),
         zone_options=dashboard_service.get_zone_options(user, branch_group_filter, branch_filter),
@@ -826,6 +942,24 @@ def incident_tree():
         zones=zones,
         incident_permissions=incident_permissions,
     )
+
+
+@app.route("/watchlist/save", methods=["POST"])
+@login_required
+def watchlist_save():
+    """บันทึกรายการ DMA ที่เฝ้าดูของผู้ใช้ (จาก popup ในหน้าติดตามงาน) — รับเฉพาะ DMA ในขอบเขตของผู้ใช้
+    DMA เดิมในรายการที่ตอนนี้อยู่นอกขอบเขต (ไม่ได้แสดงให้ติ๊ก) เก็บไว้เหมือนเดิม ไม่ลบทิ้งเงียบๆ"""
+    user = request.current_user
+    allowed = {z["ZoneID"] for z in dashboard_service.get_zone_options(user)}
+    picked = [z for z in request.form.getlist("zone_ids") if z in allowed]
+    try:
+        old = watchlist_service.get_watchlist(user["UserID"])
+        saved = watchlist_service.save_watchlist(
+            user["UserID"], [z for z in old if z not in allowed] + picked)
+        flash(f"บันทึกรายการ DMA ที่เฝ้าดูแล้ว ({len(saved)} DMA)", "info")
+    except ValueError as e:
+        flash(str(e), "error")
+    return _safe_redirect("incident_tree")
 
 
 @app.route("/my-jobs")

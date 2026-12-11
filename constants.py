@@ -55,6 +55,13 @@ CLOSE_JOB_MAX_LEVEL = ROLE_LEVELS[ROLE_SECTION_CHIEF]
 # Role ที่ยกเลิกงานได้ (ผู้อำนวยการ (กอง) ขึ้นไป)
 CANCEL_JOB_MAX_LEVEL = ROLE_LEVELS[ROLE_DIVISION_DIRECTOR]
 
+# ---- ประเภทงานที่เปิดให้ใช้ (ช่วงทดลองใช้จริงทีละส่วนงาน) ----
+# ตอนนี้เปิดเฉพาะงานของ สปน. (SectionType ST1) 6 ขั้น เรียงตามลำดับที่แสดงในหน้าเปิดงาน
+# ประเภทงานอื่นถูกซ่อน: ไม่แสดงให้เลือกตอนเปิดงาน และหลังบ้านไม่รับ (งานเดิมที่สร้างไว้แล้วยังแสดงปกติ)
+# ต้องมีแถวใน Google Sheet ครบก่อน: JobTypes (JobTypeID/JobTypeName) + SectionTypes (ผูก ST1 สปน.)
+# จะเปิดส่วนงานอื่นเพิ่ม: เติม JobTypeID ลงท้าย list นี้ / ตั้งเป็น [] = แสดงทุกประเภทเหมือนเดิม
+ENABLED_JOB_TYPE_IDS = ["JT25", "JT26", "JT27", "JT28", "JT29", "JT30"]
+
 # Role ที่แก้ไขรายละเอียด/ปิด Incident ได้ (ผู้จัดการสาขา + ผู้อำนวยการกอง เท่านั้น — Admin bypass แยกต่างหาก)
 INCIDENT_EDIT_ROLES = {ROLE_BRANCH_MANAGER, ROLE_DIVISION_DIRECTOR}
 

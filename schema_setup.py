@@ -76,6 +76,10 @@ SHEET_SCHEMAS = {
     "TrendRemarks": [
         "RemarkID", "RTUID", "ReasonCategory", "Detail", "EventDate", "RecordedBy", "RecordedAt",
     ],
+
+    # --- รายการ DMA ที่เฝ้าดูของผู้ใช้แต่ละคน (ตัวกรองหน้าติดตามงาน) — 1 แถวต่อผู้ใช้, ZoneIDs คั่นด้วยจุลภาค
+    #     ดู watchlist_service.py
+    "DmaWatchlist": ["UserID", "ZoneIDs", "UpdatedAt"],
 }
 
 
