@@ -123,11 +123,11 @@
 
 
 {#
-  macro incident_popup — popup แสดง/แก้ไขรายละเอียดเหตุการณ์ (Description, Severity, ZoneID, DueDate)
-  + ปุ่มปิดเหตุการณ์ — ใช้ร่วมกันทุกหน้าที่แสดงเหตุการณ์ (dashboard, convert_incident, incident_tree)
+  macro incident_popup — popup แสดง/แก้ไขรายละเอียดงานสั่งการ (Description, Severity, ZoneID, DueDate)
+  + ปุ่มปิดงานสั่งการ — ใช้ร่วมกันทุกหน้าที่แสดงงานสั่งการ (dashboard, convert_incident, incident_tree)
 
   พารามิเตอร์:
-    incident     - dict ของเหตุการณ์
+    incident     - dict ของงานสั่งการ
     perms        - dict จาก incident_service.get_incident_permissions()
     back_url     - URL ที่จะ redirect กลับมาหลังทำรายการ
     zone_name    - ชื่อโซนที่แปลแล้ว (ไม่ใช่ ZoneID ดิบ)
@@ -179,9 +179,9 @@
 
     {% if perms.can_close %}
     <form method="post" action="{{ url_for('incident_close', incident_id=incident.IncidentID) }}"
-          onsubmit="return confirm('ยืนยันปิดเหตุการณ์นี้? หลังปิดแล้วจะแก้ไขไม่ได้อีก');" style="margin-top:12px;">
+          onsubmit="return confirm('ยืนยันปิดงานสั่งการนี้? หลังปิดแล้วจะแก้ไขไม่ได้อีก');" style="margin-top:12px;">
       <input type="hidden" name="next" value="{{ back_url }}">
-      <button type="submit" class="btn-sm close">ปิดเหตุการณ์</button>
+      <button type="submit" class="btn-sm close">ปิดงานสั่งการ</button>
     </form>
     {% endif %}
 

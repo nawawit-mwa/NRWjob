@@ -271,9 +271,9 @@ def _find_rtu_for_dma(dma_code: str):
 @app.route("/rtus/open-job", methods=["POST"])
 @login_required
 def rtu_open_job():
-    """ปุ่ม "เปิดงาน" ใน popup กราฟ (ติดตาม MNF/RTU รายวัน / ช่วง 60 วัน / เทียบ ก.ย.) — สร้างเหตุการณ์ของ DMA นี้
+    """ปุ่ม "เปิดงาน" ใน popup กราฟ (ติดตาม MNF/RTU รายวัน / ช่วง 60 วัน / เทียบ ก.ย.) — เปิดงานสั่งการของ DMA นี้
     พร้อมงานตามประเภทที่ติ๊กในครั้งเดียว ทุกคนที่ login กดได้ (ผู้ใช้กำหนด 2026-12-11)
-    ถ้า DMA นี้มีเหตุการณ์ที่ยังไม่ปิดอยู่แล้ว ตอบ needs_confirm ก่อน (ฝั่งหน้าเว็บถามยืนยันแล้วส่ง force=1 มาใหม่)"""
+    ถ้า DMA นี้มีงานสั่งการที่ยังไม่ปิดอยู่แล้ว ตอบ needs_confirm ก่อน (ฝั่งหน้าเว็บถามยืนยันแล้วส่ง force=1 มาใหม่)"""
     user = request.current_user
     data = request.get_json(silent=True) or request.form
     dma_code = str(data.get("dma_code", "")).strip()
@@ -312,7 +312,7 @@ def rtu_open_job():
                 return jsonify(success=False, needs_confirm=True,
                                incident_ids=[i["IncidentID"] for i in open_same])
 
-        # หาส่วนงานรับผิดชอบให้ครบก่อนสร้างเหตุการณ์ — กันได้เหตุการณ์เปล่าที่ไม่มีงาน
+        # หาส่วนงานรับผิดชอบให้ครบก่อนเปิดงานสั่งการ — กันได้งานสั่งการเปล่าที่ไม่มีงาน
         branch_id = str(rtu.get("BranchID", "")).strip()
         for j in job_type_ids:
             if org_service.find_section_for_job(branch_id, j) is None:
@@ -532,7 +532,7 @@ def logout():
 @app.route("/dashboard")
 @login_required
 def dashboard():
-    """หน้า 'ติดตามงาน' เดิม — ยุบรวมเข้าหน้า 'ติดตามเหตุการณ์' แล้ว
+    """หน้า 'ติดตามงาน' เดิม — ยุบรวมเข้าหน้า 'ติดตามงานสั่งการ' แล้ว
     คง route ไว้ให้ลิงก์/บุ๊กมาร์กเก่ายังใช้ได้ (พกตัวกรอง ภาค/สาขา/DMA ไปด้วย)"""
     args = {k: request.args[k] for k in ("branch_group", "branch", "zone") if request.args.get(k)}
     return redirect(url_for("incident_tree", **args))
@@ -550,7 +550,7 @@ def _assign_candidates_map(jobs, job_permissions, user):
 
 
 def _branches_visible_to(user):
-    """สาขาที่ user คนนี้เลือกได้ตอนแจ้งเหตุการณ์"""
+    """สาขาที่ user คนนี้เลือกได้ตอนแจ้งงานสั่งการ"""
     role = user.get("Role")
     all_branches = sc.get_all_records("Branches")
     if role == ROLE_ADMIN:
@@ -575,7 +575,7 @@ def new_incident():
         severity = request.form.get("severity", "กลาง")
 
         if not branch_id or not incident_type:
-            flash("กรุณาเลือกสาขาและระบุประเภทเหตุการณ์", "error")
+            flash("กรุณาเลือกสาขาและระบุประเภทงานสั่งการ", "error")
         else:
             incident_id = incident_service.create_incident(
                 incident_type=incident_type,
@@ -600,7 +600,7 @@ def convert_incident(incident_id):
     user = request.current_user
     incident = sc.find_one("Incidents", "IncidentID", incident_id)
     if not incident:
-        flash("ไม่พบเหตุการณ์นี้", "error")
+        flash("ไม่พบงานสั่งการนี้", "error")
         return redirect(url_for("incident_tree"))
 
     if request.method == "POST":
@@ -641,7 +641,7 @@ def incident_update(incident_id):
             description=description, severity=severity,
             zone_id=zone_id, due_date=due_date,
         )
-        flash(f"บันทึกรายละเอียดเหตุการณ์ {incident_id} แล้ว", "info")
+        flash(f"บันทึกรายละเอียดงานสั่งการ {incident_id} แล้ว", "info")
     except (PermissionError, ValueError) as e:
         flash(str(e), "error")
     return _safe_redirect("incident_tree")
@@ -653,7 +653,7 @@ def incident_close(incident_id):
     user = request.current_user
     try:
         incident_service.close_incident(incident_id, user)
-        flash(f"ปิดเหตุการณ์ {incident_id} เรียบร้อยแล้ว", "info")
+        flash(f"ปิดงานสั่งการ {incident_id} เรียบร้อยแล้ว", "info")
     except (PermissionError, ValueError) as e:
         flash(str(e), "error")
     return _safe_redirect("incident_tree")
@@ -688,7 +688,7 @@ def rtu_info(rtu_id):
 @app.route("/alerts/linked-map")
 @login_required
 def alerts_linked_map():
-    # เฉพาะ login แล้วเท่านั้น (ตามที่สั่ง) — ใช้เป็นตัวกรอง "เปิดเหตุการณ์แล้ว" ในหน้า Monitoring
+    # เฉพาะ login แล้วเท่านั้น (ตามที่สั่ง) — ใช้เป็นตัวกรอง "เปิดงานสั่งการแล้ว" ในหน้า Monitoring
     # ดึงทีเดียวหมดทั้งระบบ กันหน้า Monitoring ยิง API ทีละ RTU เป็นร้อยๆ ครั้ง
     return jsonify(alert_service.get_all_linked_rtu_ids())
 
@@ -696,7 +696,7 @@ def alerts_linked_map():
 @app.route("/alerts/saved-map")
 def alerts_saved_map():
     # public endpoint (ไม่บังคับ login) เหมือน /alerts/status — {RTUID: AlertID} ของ RTU ที่บันทึกแจ้งเตือนไว้
-    # ใช้แสดงเครื่องหมาย "บันทึกแล้ว" ในตาราง Monitoring (ส่งแค่เลข ALT ไม่มีหมายเหตุหรือเลขเหตุการณ์)
+    # ใช้แสดงเครื่องหมาย "บันทึกแล้ว" ในตาราง Monitoring (ส่งแค่เลข ALT ไม่มีหมายเหตุหรือเลขงานสั่งการ)
     return jsonify(alert_service.get_all_saved_rtu_ids())
 
 
@@ -734,7 +734,7 @@ def alerts_list():
     user = request.current_user
     alerts = alert_service.get_alerts_for_user(user)
     alert_permissions = {a["AlertID"]: alert_service.get_alert_permissions(a, user) for a in alerts}
-    # ไม่แสดงรายการที่เหตุการณ์ปลายทางปิดไปแล้ว (จบงานแล้ว ไม่ต้องติดตามต่อในหน้านี้)
+    # ไม่แสดงรายการที่งานสั่งการปลายทางปิดไปแล้ว (จบงานแล้ว ไม่ต้องติดตามต่อในหน้านี้)
     # แถวยังอยู่ในชีท SavedAlerts ครบ แค่ไม่โชว์บนหน้าเว็บ
     alerts = [a for a in alerts if not alert_permissions[a["AlertID"]]["incident_closed"]]
     return render_template(
@@ -752,7 +752,7 @@ def alert_convert(alert_id):
     user = request.current_user
     try:
         incident_id = alert_service.convert_alert_to_incident(alert_id, user)
-        flash(f"สร้างเหตุการณ์ {incident_id} จากแจ้งเตือนนี้เรียบร้อยแล้ว", "info")
+        flash(f"เปิดงานสั่งการ {incident_id} จากแจ้งเตือนนี้เรียบร้อยแล้ว", "info")
     except (PermissionError, ValueError) as e:
         flash(str(e), "error")
     return redirect(url_for("alerts_list"))
@@ -795,7 +795,7 @@ def alert_cancel_bulk():
 
 @app.route("/alerts/status/<rtu_id>")
 def alert_status(rtu_id):
-    # public endpoint (ไม่บังคับ login) — บอกว่า RTU นี้บันทึกไว้แล้วหรือยัง + เชื่อมโยงเหตุการณ์หรือไม่
+    # public endpoint (ไม่บังคับ login) — บอกว่า RTU นี้บันทึกไว้แล้วหรือยัง + เชื่อมโยงงานสั่งการหรือไม่
     # ใช้แสดงข้อความใน popup ของหน้า Monitoring ที่เปิดให้คนไม่ login ดูได้อยู่แล้ว
     return jsonify(**alert_service.get_alert_status_for_rtu(rtu_id))
 
@@ -803,7 +803,7 @@ def alert_status(rtu_id):
 @app.route("/incidents/tree")
 @login_required
 def incident_tree():
-    """หน้าหลัก Job Management: แท็บ 'ผังเหตุการณ์' (ตารางเหตุการณ์ + ผังงาน) และ
+    """หน้าหลัก Job Management: แท็บ 'ผังงานสั่งการ' (ตารางงานสั่งการ + ผังงาน) และ
     แท็บ 'งานที่รับผิดชอบ' (งานของฉัน / รอตรวจ / รอปิด / เลยกำหนดในขอบเขต)
     รวมหน้า ติดตามงาน (/dashboard), มอบหมาย/ติดตามงาน (/jobs/manage), ติดตามงานที่รับผิดชอบ (/my-jobs) ไว้ที่นี่"""
     user = request.current_user
@@ -859,13 +859,13 @@ def incident_tree():
     }[view]
     incidents = sorted(incidents, key=lambda i: i.get("IncidentID", ""), reverse=True)  # ใหม่สุดก่อน
 
-    # ---- ผังของเหตุการณ์ที่เลือก ----
+    # ---- ผังของงานสั่งการที่เลือก ----
     selected_incident = None
     jobs = []
     incident_permissions = {}
     if selected_id:
         if selected_id not in incident_ids_visible:
-            flash("ไม่พบเหตุการณ์นี้ในขอบเขตของคุณ", "error")
+            flash("ไม่พบงานสั่งการนี้ในขอบเขตของคุณ", "error")
         else:
             selected_incident = sc.find_one("Incidents", "IncidentID", selected_id)
             incident_permissions = incident_service.get_incident_permissions(selected_incident, user)
@@ -978,7 +978,7 @@ def watchlist_save():
 @app.route("/my-jobs")
 @login_required
 def my_jobs():
-    """หน้า 'ติดตามงานที่รับผิดชอบ' เดิม — ย้ายเป็นแท็บในหน้า 'ติดตามเหตุการณ์' แล้ว"""
+    """หน้า 'ติดตามงานที่รับผิดชอบ' เดิม — ย้ายเป็นแท็บในหน้า 'ติดตามงานสั่งการ' แล้ว"""
     return redirect(url_for("incident_tree", tab="my"))
 
 
@@ -1074,7 +1074,7 @@ def job_transfer(job_id):
 @app.route("/jobs/manage")
 @login_required
 def manage_jobs():
-    """หน้า 'มอบหมาย/ติดตามงาน' เดิม — มอบหมายได้จาก popup ในผังเหตุการณ์แล้ว"""
+    """หน้า 'มอบหมาย/ติดตามงาน' เดิม — มอบหมายได้จาก popup ในผังงานสั่งการแล้ว"""
     return redirect(url_for("incident_tree"))
 
 
@@ -1107,7 +1107,7 @@ app.register_blueprint(create_pbc_blueprint(
     current_user_fn=lambda: session.get("username", ""),
     branch_scope_fn=lambda: None,                     # None = เห็นทุกสาขา
     user_fn=get_optional_user,                        # ให้แถบเมนูรู้ว่า login อยู่
-    # แผนงานบนกราฟ + สร้างเหตุการณ์ในระบบ Job ใช้ผู้ใช้ที่ login ระบบ Job
+    # แผนงานบนกราฟ + เปิดงานสั่งการในระบบ Job ใช้ผู้ใช้ที่ login ระบบ Job
     job_user_fn=get_optional_user,
     job_branch_ids_fn=lambda u: [b.get("BranchID") for b in _branches_visible_to(u)],
 ))

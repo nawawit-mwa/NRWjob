@@ -102,11 +102,11 @@
             <div class="alert-actions">
               {% if perms.already_linked %}
               <a href="{{ url_for('incident_tree', incident_id=alert.LinkedIncidentID) }}"
-                 class="btn-edit-trigger btn-full">ดูเหตุการณ์ {{ alert.LinkedIncidentID }}</a>
+                 class="btn-edit-trigger btn-full">ดูงานสั่งการ {{ alert.LinkedIncidentID }}</a>
               {% else %}
                 {% if perms.can_convert %}
                 <form method="post" action="{{ url_for('alert_convert', alert_id=alert.AlertID) }}">
-                  <button type="submit" class="btn-sm submit btn-full">สร้างเหตุการณ์</button>
+                  <button type="submit" class="btn-sm submit btn-full">เปิดงานสั่งการ</button>
                 </form>
                 {% endif %}
                 {% if perms.can_cancel %}
@@ -147,7 +147,7 @@
           </td>
           <td>
             {% if perms.already_linked and perms.incident_closed %}
-            <span class="badge status-cancel">เหตุการณ์ปิดแล้ว</span>
+            <span class="badge status-cancel">งานสั่งการปิดแล้ว</span>
             {% elif perms.already_linked %}
             <span class="badge status-done">เปิด job แล้ว</span>
             {% else %}
@@ -241,7 +241,7 @@ refreshBulkBar();
     row.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }else{
     const box = document.getElementById('alertTargetMissing');
-    box.textContent = `ไม่พบ ${targetId} ในรายการ — อาจอยู่นอกขอบเขตสาขาของคุณ, ถูกยกเลิกไปแล้ว หรือเหตุการณ์ที่สร้างจากรายการนี้ปิดไปแล้ว`;
+    box.textContent = `ไม่พบ ${targetId} ในรายการ — อาจอยู่นอกขอบเขตสาขาของคุณ, ถูกยกเลิกไปแล้ว หรืองานสั่งการที่สร้างจากรายการนี้ปิดไปแล้ว`;
     box.style.display = 'block';
   }
 })();

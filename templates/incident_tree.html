@@ -80,7 +80,7 @@
     .table-scroll .hide-sm { display: none; }
   }
 
-  /* ===== ความคืบหน้าต่อเหตุการณ์ ===== */
+  /* ===== ความคืบหน้าต่องานสั่งการ ===== */
   .progress { display: flex; align-items: center; gap: 8px; min-width: 120px; }
   .progress-bar { flex: 1; height: 6px; background: var(--line); border-radius: 999px; overflow: hidden; }
   .progress-bar span { display: block; height: 100%; background: var(--mwa-green); }
@@ -94,7 +94,7 @@
   tr.row-selected td { background: #eaf6ff; }
   .due-overdue { color: var(--danger); font-weight: 600; }
 
-  /* ===== ผังต้นไม้ CSS ล้วน — เหตุการณ์เป็น root, งานเป็นกิ่งด้านล่าง ===== */
+  /* ===== ผังต้นไม้ CSS ล้วน — งานสั่งการเป็น root, งานเป็นกิ่งด้านล่าง ===== */
   .tree, .tree ul, .tree li {
     list-style: none;
     margin: 0;
@@ -187,7 +187,7 @@
     box-shadow: 0 4px 14px rgba(0, 156, 255, 0.18);
   }
 
-  /* การ์ดงาน: กว้างเท่ากัน + ตัดรายละเอียดยาว (ซ้ำกับเหตุการณ์แม่) เหลือ 2 บรรทัด ชี้เมาส์ดูเต็ม */
+  /* การ์ดงาน: กว้างเท่ากัน + ตัดรายละเอียดยาว (ซ้ำกับงานสั่งการแม่) เหลือ 2 บรรทัด ชี้เมาส์ดูเต็ม */
   .tree ul .tree-node { width: 230px; min-width: 0; }
   .tree-node .tn-desc {
     display: -webkit-box;
@@ -270,7 +270,7 @@
     <tr>
       <th>รหัสงาน</th>
       <th>ประเภทงาน</th>
-      <th class="hide-sm">เหตุการณ์</th>
+      <th class="hide-sm">งานสั่งการ</th>
       <th>สถานะ</th>
       <th class="hide-sm">ผู้รับผิดชอบ</th>
       <th>กำหนดเสร็จ</th>
@@ -324,18 +324,18 @@
 
   <nav class="page-tabs">
     <a href="{{ url_for('incident_tree', tab='tree', **filter_args) }}"
-       class="page-tab {{ 'active' if tab == 'tree' }}">ผังเหตุการณ์</a>
+       class="page-tab {{ 'active' if tab == 'tree' }}">ผังงานสั่งการ</a>
     <a href="{{ url_for('incident_tree', tab='my', **filter_args) }}"
        class="page-tab {{ 'active' if tab == 'my' }}">งานที่รับผิดชอบ{% if my_count %}<span class="count">{{ my_count }}</span>{% endif %}</a>
   </nav>
 
   {% if tab == 'tree' %}
-  {# ===================== แท็บ: ผังเหตุการณ์ ===================== #}
+  {# ===================== แท็บ: ผังงานสั่งการ ===================== #}
   <div class="summary-grid">
     <a href="{{ url_for('incident_tree', tab='tree', view='open', **filter_args) }}"
        class="summary-card summary-card-link {{ 'active-filter' if view == 'open' }}">
       <div class="num">{{ summary.open }}</div>
-      <div class="label">เหตุการณ์ที่เปิดอยู่</div>
+      <div class="label">งานสั่งการที่เปิดอยู่</div>
     </a>
     <a href="{{ url_for('incident_tree', tab='tree', view='waiting', **filter_args) }}"
        class="summary-card summary-card-link sc-waiting {{ 'active-filter' if view == 'waiting' }}">
@@ -497,10 +497,10 @@
   {% endif %}
 
   <div class="section-title">
-    {% if view == 'waiting' %}เหตุการณ์ที่มีงานรอมอบหมาย
-    {% elif view == 'overdue' %}เหตุการณ์ที่มีงานเลยกำหนด
-    {% elif view == 'closed' %}เหตุการณ์ที่ปิดแล้ว
-    {% else %}เหตุการณ์ที่เปิดอยู่{% endif %}
+    {% if view == 'waiting' %}งานสั่งการที่มีงานรอมอบหมาย
+    {% elif view == 'overdue' %}งานสั่งการที่มีงานเลยกำหนด
+    {% elif view == 'closed' %}งานสั่งการที่ปิดแล้ว
+    {% else %}งานสั่งการที่เปิดอยู่{% endif %}
   </div>
   <div class="panel" style="margin-bottom: 24px;">
     {% if incidents %}
@@ -508,11 +508,11 @@
     <table>
       <thead>
         <tr>
-          <th>รหัสเหตุการณ์</th>
-          <th>ประเภทเหตุการณ์</th>
+          <th>รหัสงานสั่งการ</th>
+          <th>ประเภทงานสั่งการ</th>
           <th>สาขา</th>
           <th>โซน / DMA</th>
-          <th>ความรุนแรง</th>
+          <th>วันที่สั่งการ</th>
           <th>ความคืบหน้างาน</th>
           <th>ต้องติดตาม</th>
           <th>กำหนดเสร็จ</th>
@@ -527,7 +527,7 @@
           <td class="wrap">{{ inc.IncidentType }}</td>
           <td>{{ branch_name_map.get(inc.BranchID) or '—' }}</td>
           <td>{{ zone_name_map.get(inc.ZoneID) or 'ไม่ระบุ DMA' }}</td>
-          <td>{{ inc.Severity }}</td>
+          <td>{{ ((inc.ReportedAt|string)[:10])|date_display or '—' }}</td>
           <td>
             {% if st.total %}
             <div class="progress">
@@ -557,12 +557,12 @@
     </table>
     </div>
     {% else %}
-    <div class="empty-state">ไม่มีเหตุการณ์ในมุมมองนี้</div>
+    <div class="empty-state">ไม่มีงานสั่งการในมุมมองนี้</div>
     {% endif %}
   </div>
 
   {% if selected_incident %}
-  <div class="section-title" id="tree">ผังเหตุการณ์: {{ selected_incident.IncidentID }}</div>
+  <div class="section-title" id="tree">ผังงานสั่งการ: {{ selected_incident.IncidentID }}</div>
   <div class="panel" style="padding: 4px;">
     {% if jobs %}
     {% set st = {'wait': 0, 'done': 0, 'late': 0} %}
@@ -623,7 +623,7 @@
               <div class="tn-row">ผู้รับผิดชอบ: {{ job.CurrentAssigneeUserID|user_short if job.CurrentAssigneeUserID else '—' }}</div>
               <div class="tn-row {{ 'due-overdue' if late }}">กำหนดเสร็จ: {{ job.DueDate|date_display or '—' }}{% if late %} · เลยกำหนด{% endif %}</div>
               {% if job.IsSlowestInGroup == True or job.IsSlowestInGroup == 'True' %}
-              <span class="tn-slowest">ตัวกำหนด DueDate ของเหตุการณ์</span>
+              <span class="tn-slowest">ตัวกำหนด DueDate ของงานสั่งการ</span>
               {% endif %}
               {% if perms.can_assign %}
               <span class="tn-assign-cta">มอบหมายงาน</span>
@@ -661,12 +661,12 @@
     </div>
 
     {% if not jobs %}
-    <div class="empty-state">เหตุการณ์นี้ยังไม่มีงานที่จ่ายเลย</div>
+    <div class="empty-state">งานสั่งการนี้ยังไม่มีงานที่จ่ายเลย</div>
     {% endif %}
   </div>
   {% else %}
   <div class="panel">
-    <div class="empty-state">กด "ดูผัง" ที่เหตุการณ์ด้านบนเพื่อดูว่าแตกเป็นงานอะไรบ้าง</div>
+    <div class="empty-state">กด "ดูผัง" ที่งานสั่งการด้านบนเพื่อดูว่าแยกเป็นงานอะไรบ้าง</div>
   </div>
   {% endif %}
 

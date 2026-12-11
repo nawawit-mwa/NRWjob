@@ -291,7 +291,7 @@ def _notify_due_date_pushed(incident: dict, slowest_job: dict):
     converted_by = incident.get("ConvertedBy")
     message = (
         f"งาน {slowest_job['JobID']} ประเภท {slowest_job['JobType']} "
-        f"ทำให้กำหนดเสร็จของเหตุการณ์ {incident['IncidentID']} "
+        f"ทำให้กำหนดเสร็จของงานสั่งการ {incident['IncidentID']} "
         f"เลื่อนเป็น {slowest_job['DueDate']}"
     )
     _log(slowest_job["JobID"], ACTION_DUE_DATE_WARNING, notes=f"แจ้งถึง {converted_by}: {message}")

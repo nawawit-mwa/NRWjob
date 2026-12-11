@@ -439,7 +439,7 @@
       </div>
 
       <!-- [ปิดชั่วคราว 2026-10-06] ฟอร์มลงข้อมูลหมายเหตุ/งาน (Apps Script job_log) + ตาราง Audit Log
-           ใช้ "บันทึกการแจ้งเตือน" ด้านบน → แปลงเป็นเหตุการณ์ใน Job Management แทน
+           ใช้ "บันทึกการแจ้งเตือน" ด้านบน → เปิดงานสั่งการใน Job Management แทน
            ถ้าจะเปิดกลับ: ลบ comment นี้ + เปิด comment ใน openModal() (populateJobFormOptions/fetchJobLogs) ด้วย
       <div class="job-log-note" id="jobModeNote">⚠️ ยังไม่ได้ตั้งค่า Apps Script URL (<code class="mono">JOB_API_URL</code>) — ตอนนี้ทำงานใน <b>โหมดจำลอง</b>: บันทึกไว้ในหน่วยความจำเบราว์เซอร์ชั่วคราวเท่านั้น (หายเมื่อรีเฟรชหน้า ไม่ถูกแชร์กับผู้ใช้อื่น) ดูวิธีตั้งค่าใน <code class="mono">Code.gs</code> ที่แนบมา</div>
 
@@ -1230,9 +1230,9 @@ if(AUTO_REFRESH_ENABLED){
 let activeStatusFilter = null;   // null = แสดงทุกสถานะ, ไม่ก็เป็น 'alert'/'watch'/'ok'/'no_data'/'remark'
 const ENABLE_NF_HIGH = true;        // ปิด = ซ่อนป้าย/การ์ดกรอง "NF สูง" ทั้งหมด (pipeline ยังส่งคอลัมน์มาตามเดิม)
 let activeNfHighFilter = false;     // true = กรองเฉพาะตู้ที่ติดป้าย NF สูง (ทำงานร่วมกับตัวกรองอื่นแบบ AND)
-let activeIncidentFilter = false;   // true = กรองเฉพาะ RTU ที่เปิดเป็นเหตุการณ์แล้ว (ทำงานร่วมกับ activeStatusFilter แบบ AND)
+let activeIncidentFilter = false;   // true = กรองเฉพาะ RTU ที่เปิด job แล้ว (ทำงานร่วมกับ activeStatusFilter แบบ AND)
 let savedAlertMap = {};             // {RTUID: AlertID} ของ RTU ที่บันทึกแจ้งเตือนไว้แล้ว (ยังไม่ยกเลิก)
-let linkedIncidentMap = {};         // {RTUID: IncidentID} ของ RTU ที่เปิดเป็นเหตุการณ์แล้ว — เห็นเฉพาะ login แล้ว
+let linkedIncidentMap = {};         // {RTUID: IncidentID} ของ RTU ที่เปิด job แล้ว — เห็นเฉพาะ login แล้ว
 let searchQuery = '';            // ค้นหาจากรหัส/ชื่อ RTU — ทำงานร่วมกับ activeStatusFilter แบบ AND
 
 const REGION_GROUPS = {   // จับคู่ DM_ID/RTU_ID ด้วย prefix — แก้ list นี้ที่เดียว มีผลทั้งปุ่ม กรอง และนับการ์ด
@@ -1684,7 +1684,7 @@ function openModal(code){
   // fetchJobLogs(d.code);   // [ปิดชั่วคราว 2026-10-06] ตาราง Audit Log ถูก comment ออกจาก HTML แล้ว
 
   // แผงบันทึก/สถานะแจ้งเตือน MNF — ดึงสถานะจาก /alerts/status ครั้งเดียว ใช้ตัดสินใจว่าจะโชว์
-  // "ฟอร์มบันทึกใหม่" หรือ "บันทึกแล้ว" หรือ "เปิดเป็นเหตุการณ์แล้ว" (ไม่ใช่แยก 2 ที่เหมือนเดิม)
+  // "ฟอร์มบันทึกใหม่" หรือ "บันทึกแล้ว" หรือ "เปิด job แล้ว" (ไม่ใช่แยก 2 ที่เหมือนเดิม)
   document.getElementById('mAlertNote').value = '';
   document.getElementById('mAlertSaveStatus').textContent = '';
   const saveBtn = document.getElementById('mAlertSaveBtn');
@@ -2078,7 +2078,7 @@ function alertNoteLineHtml(note){
   return `<div style="margin-top:6px;font-weight:400;white-space:pre-wrap;">💬 หมายเหตุ: ${escapeHtml(t)}</div>`;
 }
 
-/** บรรทัด "📅 กำหนดเสร็จ" ของเหตุการณ์ที่ผูกไว้ (Incident.DueDate) + ป้ายเลยกำหนด/ปิดแล้ว */
+/** บรรทัด "📅 กำหนดเสร็จ" ของงานสั่งการที่ผูกไว้ (Incident.DueDate) + ป้ายเลยกำหนด/ปิดแล้ว */
 function incidentDueLineHtml(dueDate, incidentStatus){
   const closed = incidentStatus === 'ปิดแล้ว';
   let html;
@@ -2094,12 +2094,12 @@ function incidentDueLineHtml(dueDate, incidentStatus){
       if(dueKey < todayKey) html += ' <span style="color:var(--red);">(เลยกำหนดแล้ว)</span>';
     }
   }
-  if(closed) html += ' · ปิดเหตุการณ์แล้ว';
+  if(closed) html += ' · ปิดงานสั่งการแล้ว';
   return `<div style="margin-top:6px;">📅 กำหนดเสร็จ: <span class="mono">${html}</span></div>`;
 }
 
 /**
- * เช็คสถานะแจ้งเตือน MNF ของ RTU นี้แล้วอัปเดตแผงทั้ง 3 (บันทึกใหม่/บันทึกแล้ว/เปิดเป็นเหตุการณ์แล้ว)
+ * เช็คสถานะแจ้งเตือน MNF ของ RTU นี้แล้วอัปเดตแผงทั้ง 3 (บันทึกใหม่/บันทึกแล้ว/เปิด job แล้ว)
  * ให้ตรงกันเสมอ — เรียกทั้งตอนเปิด modal และหลังบันทึกสำเร็จ (ไม่ต้องปิดเปิด popup ใหม่)
  */
 async function refreshAlertStatusPanel(rtuId){

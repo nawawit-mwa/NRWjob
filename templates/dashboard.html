@@ -31,7 +31,7 @@
     <a href="{{ url_for('dashboard', view='incidents', branch_group=branch_group_filter, branch=branch_filter, zone=zone_filter) }}"
        class="summary-card summary-card-link {{ 'active-filter' if view == 'incidents' }}">
       <div class="num">{{ summary.total_incidents }}</div>
-      <div class="label">เหตุการณ์ที่เกี่ยวข้อง</div>
+      <div class="label">งานสั่งการที่เกี่ยวข้อง</div>
     </a>
   </div>
 
@@ -84,7 +84,7 @@
 
   <a href="{{ url_for('new_incident') }}" class="btn-primary"
      style="display:inline-block; width:auto; text-decoration:none; padding:10px 20px; margin-bottom: 10px;">
-    + แจ้งเหตุการณ์ใหม่
+    + แจ้งงานสั่งการใหม่
   </a>
 
   {% if view in ('all', 'active') %}
@@ -128,14 +128,14 @@
   {% endif %}
 
   {% if view in ('all', 'incidents') %}
-  <div class="section-title">เหตุการณ์ที่เกี่ยวข้อง</div>
+  <div class="section-title">งานสั่งการที่เกี่ยวข้อง</div>
   <div class="panel">
     {% if incidents %}
     <table>
       <thead>
         <tr>
-          <th>รหัสเหตุการณ์</th>
-          <th>ประเภทเหตุการณ์</th>
+          <th>รหัสงานสั่งการ</th>
+          <th>ประเภทงานสั่งการ</th>
           <th>สาขา</th>
           <th>โซน / DMA</th>
           <th>ความรุนแรง</th>
@@ -167,7 +167,7 @@
       </tbody>
     </table>
     {% else %}
-    <div class="empty-state">ไม่มีเหตุการณ์ในขอบเขตของคุณตอนนี้</div>
+    <div class="empty-state">ไม่มีงานสั่งการในขอบเขตของคุณตอนนี้</div>
     {% endif %}
   </div>
   {% endif %}

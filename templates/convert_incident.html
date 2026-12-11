@@ -1,6 +1,6 @@
 {% extends "base_sidebar.html" %}
 {% import "_job_popup_macro.html" as jp %}
-{% block title %}แปลงเหตุการณ์เป็นงาน — Smart NRW{% endblock %}
+{% block title %}เปิดงานจากงานสั่งการ — Smart NRW{% endblock %}
 {% block content %}
 <div class="container" style="max-width: 640px;">
   <a href="{{ url_for('incident_tree', incident_id=incident.IncidentID) }}">&larr; กลับไปติดตามงาน</a>
@@ -13,7 +13,7 @@
     {% endif %}
   {% endwith %}
 
-  <div class="section-title">เหตุการณ์ {{ incident.IncidentID }}</div>
+  <div class="section-title">งานสั่งการ {{ incident.IncidentID }}</div>
   <div class="panel" style="padding: 22px; margin-bottom: 24px;">
     <p><strong>ประเภท:</strong> {{ incident.IncidentType }}</p>
     <p><strong>รายละเอียด:</strong> {{ incident.Description or '—' }}</p>
@@ -29,6 +29,9 @@
 
   <div class="section-title">เลือกประเภทงานที่ต้องการสร้าง (เลือกได้หลายประเภท)</div>
   <div class="panel" style="padding: 22px;">
+    {% if missing_job_type_ids %}
+    <div class="flash error" style="margin-top:0;">ยังไม่พบประเภทงาน {{ missing_job_type_ids|join(', ') }} ใน Sheet JobTypes — ให้ Admin เพิ่มแถวก่อน</div>
+    {% endif %}
     {% if job_types %}
     <form method="post">
       {% for jt in job_types %}

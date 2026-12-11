@@ -1,6 +1,6 @@
 """
 incident_service.py
-สร้างเหตุการณ์ + แปลงเหตุการณ์เป็นงาน (1 Incident -> หลาย Job อิสระต่อกัน)
+เปิดงานสั่งการ + เปิดงานจากงานสั่งการ (1 Incident -> หลาย Job อิสระต่อกัน)
 """
 
 import datetime
@@ -23,14 +23,14 @@ def _now():
 def create_incident(incident_type: str, description: str, severity: str, reported_by: str,
                      source: str = "Manual", rtu_id: str = "",
                      zone_id: str = "", branch_id: str = "") -> str:
-    """สร้างเหตุการณ์ใหม่
+    """เปิดงานสั่งการใหม่
 
     สองแบบการใช้งาน:
     1. มาจาก RTU (เช่น MNF alert): ส่ง rtu_id มา -> ระบบ resolve ZoneID/BranchID
        ให้อัตโนมัติจากตาราง RTUs โดยไม่ต้องระบุ zone_id/branch_id เอง
        (ถ้าส่ง zone_id/branch_id มาด้วยพร้อมกัน จะถูก "เขียนทับ" ด้วยค่าจริงจาก RTU เสมอ
        เพราะ RTU ถือเป็นแหล่งข้อมูลที่ถูกต้องที่สุด - single source of truth)
-    2. แจ้งเหตุการณ์เอง (Manual): ไม่มี rtu_id -> ต้องระบุ zone_id และ branch_id เอง
+    2. แจ้งงานสั่งการเอง (Manual): ไม่มี rtu_id -> ต้องระบุ zone_id และ branch_id เอง
     """
     if rtu_id:
         rtu = sc.find_one("RTUs", "RTUID", rtu_id)
@@ -85,20 +85,20 @@ def is_job_type_enabled(job_type_id: str) -> bool:
 
 def convert_incident_to_jobs(incident_id: str, job_type_ids: list, user: dict,
                              check_role: bool = True) -> list:
-    """แปลงเหตุการณ์เป็นงาน - เลือกได้หลาย JobType พร้อมกัน สร้าง 1 Job ต่อ 1 JobType
+    """เปิดงานจากงานสั่งการ - เลือกได้หลาย JobType พร้อมกัน สร้าง 1 Job ต่อ 1 JobType
     สิทธิ์: หัวหน้า (ส่วน) ขึ้นไป (RoleLevel <= ROLE_SECTION_CHIEF's level)
     check_role=False: ข้ามการเช็คระดับ — ใช้กับปุ่ม "เปิดงาน" บนหน้ากราฟ ที่ให้ทุกคนที่ login เปิดงานได้
     รับเฉพาะประเภทงานที่เปิดใช้ (ENABLED_JOB_TYPE_IDS) — เช็คทั้งหมดก่อนสร้าง กันสร้างไปครึ่งเดียว
     คืน list ของ JobID ที่สร้าง"""
     if check_role and role_level(user.get("Role")) > ROLE_LEVELS[ROLE_SECTION_CHIEF]:
-        raise PermissionError("ไม่มีสิทธิ์แปลงเหตุการณ์เป็นงาน (ต้องระดับหัวหน้าส่วนขึ้นไป)")
+        raise PermissionError("ไม่มีสิทธิ์เปิดงานจากงานสั่งการ (ต้องระดับหัวหน้าส่วนขึ้นไป)")
     not_enabled = [j for j in job_type_ids if not is_job_type_enabled(j)]
     if not_enabled:
         raise ValueError(f"ประเภทงาน {', '.join(not_enabled)} ยังไม่เปิดให้ใช้")
 
     incident = sc.find_one("Incidents", "IncidentID", incident_id)
     if not incident:
-        raise ValueError("ไม่พบเหตุการณ์นี้")
+        raise ValueError("ไม่พบงานสั่งการนี้")
 
     branch_id = incident["BranchID"]
     # หาส่วนงานรับผิดชอบให้ครบทุกประเภทก่อน แล้วค่อยเขียน — ถ้าขาดตัวไหนจะไม่สร้างงานค้างไว้ครึ่งเดียว
@@ -194,15 +194,15 @@ def get_incident_permissions(incident: dict, user: dict) -> dict:
 def update_incident_details(incident_id: str, user: dict, description: str = None,
                              severity: str = None, zone_id: str = None,
                              due_date: str = None):
-    """แก้ไขรายละเอียดเหตุการณ์ - ส่งเฉพาะฟิลด์ที่จะแก้มา (None = ไม่แตะฟิลด์นั้น)
+    """แก้ไขรายละเอียดงานสั่งการ - ส่งเฉพาะฟิลด์ที่จะแก้มา (None = ไม่แตะฟิลด์นั้น)
     Guard DueDate: ค่าใหม่ต้องไม่น้อยกว่าค่าปัจจุบัน (เลื่อนออกไปได้อย่างเดียว ห้ามร่นเข้ามา)"""
     incident = sc.find_one("Incidents", "IncidentID", incident_id)
     if not incident:
-        raise ValueError("ไม่พบเหตุการณ์นี้")
+        raise ValueError("ไม่พบงานสั่งการนี้")
 
     perms = get_incident_permissions(incident, user)
     if not perms["can_edit"]:
-        raise PermissionError("ไม่มีสิทธิ์แก้ไขเหตุการณ์นี้ (ต้องเป็นผู้จัดการ/ผู้อำนวยการ หรือเหตุการณ์ถูกปิดไปแล้ว)")
+        raise PermissionError("ไม่มีสิทธิ์แก้ไขงานสั่งการนี้ (ต้องเป็นผู้จัดการ/ผู้อำนวยการ หรืองานสั่งการถูกปิดไปแล้ว)")
 
     updates = {}
     if description is not None:
@@ -225,16 +225,16 @@ def update_incident_details(incident_id: str, user: dict, description: str = Non
 
 
 def close_incident(incident_id: str, user: dict):
-    """ปิดเหตุการณ์ - ปิดได้ทันทีไม่ต้องรองานลูกปิดครบก่อน
+    """ปิดงานสั่งการ - ปิดได้ทันทีไม่ต้องรองานลูกปิดครบก่อน
     Job ลูกที่ยังไม่ปิด (Status ไม่ใช่ 'ปิดงาน'/'ยกเลิกงาน') จะถูก 'บังคับปิดงานทันที' ไปด้วย
-    (ข้ามขั้นตอน workflow ปกติ เช่น ส่งงาน/ตรวจสอบ) พร้อมบันทึก Remarks ว่าใครเป็นคนปิดเหตุการณ์"""
+    (ข้ามขั้นตอน workflow ปกติ เช่น ส่งงาน/ตรวจสอบ) พร้อมบันทึก Remarks ว่าใครเป็นคนปิดงานสั่งการ"""
     incident = sc.find_one("Incidents", "IncidentID", incident_id)
     if not incident:
-        raise ValueError("ไม่พบเหตุการณ์นี้")
+        raise ValueError("ไม่พบงานสั่งการนี้")
 
     perms = get_incident_permissions(incident, user)
     if not perms["can_close"]:
-        raise PermissionError("ไม่มีสิทธิ์ปิดเหตุการณ์นี้ (ต้องเป็นผู้จัดการ/ผู้อำนวยการ หรือเหตุการณ์ถูกปิดไปแล้ว)")
+        raise PermissionError("ไม่มีสิทธิ์ปิดงานสั่งการนี้ (ต้องเป็นผู้จัดการ/ผู้อำนวยการ หรืองานสั่งการถูกปิดไปแล้ว)")
 
     sc.update_row("Incidents", "IncidentID", incident_id, {
         "Status": INCIDENT_STATUS_CLOSED,
@@ -249,7 +249,7 @@ def close_incident(incident_id: str, user: dict):
             continue  # ปิด/ยกเลิกไปแล้ว ไม่ต้องแตะซ้ำ
         sc.update_row("Jobs", "JobID", job["JobID"], {
             "Status": "ปิดงาน",
-            "Remarks": f"เหตุการณ์ปิดแล้วโดย {closer_name}",
+            "Remarks": f"งานสั่งการปิดแล้วโดย {closer_name}",
             "ClosedBy": user["UserID"],
             "ClosedAt": _now(),
         })

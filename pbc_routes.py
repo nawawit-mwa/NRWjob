@@ -1286,12 +1286,12 @@ def create_pbc_blueprint(login_required=None, current_user_fn=None,
         user, name = _editor()
         if not user:
             return jsonify({"ok": False, "error":
-                            "กรุณาเข้าสู่ระบบ Job management ก่อนสร้างเหตุการณ์"}), 401
+                            "กรุณาเข้าสู่ระบบ Job management ก่อนเปิดงานสั่งการ"}), 401
         ev = SVC.get_event(contract["contract_id"], event_id)
         if not ev:
             return jsonify({"ok": False, "error": "ไม่พบรายการนี้"}), 404
         if ev["linked_incident_id"]:
-            return jsonify({"ok": False, "error": "รายการนี้สร้างเป็นเหตุการณ์ %s ไปแล้ว"
+            return jsonify({"ok": False, "error": "รายการนี้เปิดเป็นงานสั่งการ %s ไปแล้ว"
                             % ev["linked_incident_id"]}), 400
 
         try:
@@ -1318,7 +1318,7 @@ def create_pbc_blueprint(login_required=None, current_user_fn=None,
             allowed = {str(x).strip() for x in (job_branch_ids_fn(user) or [])}
             if branch_id not in allowed:
                 return jsonify({"ok": False, "error":
-                                "สร้างเหตุการณ์ได้เฉพาะสาขาที่อยู่ในความรับผิดชอบ "
+                                "เปิดงานสั่งการได้เฉพาะสาขาที่อยู่ในความรับผิดชอบ "
                                 "(สาขานี้คือ %s)" % abbr}), 403
 
         lines = ["[PBC %s — %s] %s: %s" % (contract.get("contract_no", ""),

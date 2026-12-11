@@ -419,7 +419,7 @@
         แผนงานที่บันทึกที่นี่จะแสดงบน "กราฟแสดงอัตราน้ำสูญเสียฐานและเป้าหมาย" —
         งานปรับปรุงท่อ / ALC เป็นกล่องสีเหลืองพร้อมลูกศรแดงชี้ที่เดือนที่คาดว่าจะแล้วเสร็จ
         ขั้นตอนสำคัญ (เช่น เปิด PR, เริ่มส่งของ) เป็นลูกศรสีเขียว ·
-        กด "สร้างเหตุการณ์" เพื่อส่งเข้าระบบ Job management แล้วจ่ายงานต่อได้ทันที
+        กด "เปิดงานสั่งการ" เพื่อส่งเข้าระบบ Job management แล้วจ่ายงานต่อได้ทันที
       </div>
       <div class="msg" id="evLoginMsg"></div>
       <div class="cards" id="evCards"></div>
@@ -1412,7 +1412,7 @@ function renderPlan(){
 // ข้อมูลอยู่ใน tab ContractEvents ของ Sheet NRW_PBC (มากับ /api/overview เป็น DATA.events)
 //   งานปรับปรุงท่อ / ALC  -> กล่องเหลือง + ลูกศรแดงชี้ลงที่เส้นเป้า (แถบเหนือกราฟ)
 //   ขั้นตอนสำคัญ          -> ข้อความสีเขียวใต้เส้นเป้า + ลูกศรชี้ขึ้นที่เส้น
-// ส่งรายการเข้าระบบ Job management เป็นเหตุการณ์ (Incident) แล้วไปจ่ายงานต่อที่หน้าจ่ายงานเดิม
+// ส่งรายการเข้าระบบ Job management เป็นงานสั่งการ (Incident) แล้วไปจ่ายงานต่อที่หน้าจ่ายงานเดิม
 var PLAN_BOX_H = 84;        // ความสูงกล่องเหลือง (คงที่ ให้คำนวณจุดเริ่มลูกศรได้)
 var PLAN_BOX_ROW = 92;      // ระยะต่อแถวของกล่อง เมื่อกล่องเดือนใกล้กันต้องซ้อนลงแถวถัดไป
 var PLAN_ARROW_ROW = 22;    // ระยะต่อแถวของข้อความลูกศรเขียว
@@ -1638,7 +1638,7 @@ function renderEvents(){
       job = esc(inc.id) + ' <span class="num-warn">' +
         (inc.found === false ? "ไม่พบในระบบ Job" : "อ่านสถานะไม่ได้") + "</span>";
     } else if(meta.can_send_job && ev.status !== "cancelled"){
-      job = '<button class="ev-send" data-id="' + esc(ev.event_id) + '">สร้างเหตุการณ์ →</button>';
+      job = '<button class="ev-send" data-id="' + esc(ev.event_id) + '">เปิดงานสั่งการ →</button>';
     } else {
       job = '<span class="dim">-</span>';
     }
@@ -1783,7 +1783,7 @@ function deleteEvent(id){
   var ev = evFind(id);
   if(!ev) return;
   var warn = ev.linked_incident_id
-    ? "\n(เหตุการณ์ " + ev.linked_incident_id + " ในระบบ Job จะยังอยู่ ต้องปิดเองที่ระบบ Job)" : "";
+    ? "\n(งานสั่งการ " + ev.linked_incident_id + " ในระบบ Job จะยังอยู่ ต้องปิดเองที่ระบบ Job)" : "";
   if(!window.confirm("ลบแผนงาน \"" + ev.title + "\" ออกจากกราฟ?" + warn)) return;
   fetch(API + "/events/" + encodeURIComponent(id) + "/delete", {
     method:"POST", headers:{"Content-Type":"application/json"},
@@ -1799,7 +1799,7 @@ function deleteEvent(id){
 function sendEventToJob(id, btn){
   var ev = evFind(id);
   if(!ev) return;
-  if(!window.confirm("สร้างเหตุการณ์ในระบบ Job management จากแผนงาน\n\"" + ev.title +
+  if(!window.confirm("เปิดงานสั่งการในระบบ Job management จากแผนงาน\n\"" + ev.title +
       "\"\nกำหนดแล้วเสร็จ " + ev.month_label + " ?")) return;
   if(btn) btn.disabled = true;
   fetch(API + "/events/" + encodeURIComponent(id) + "/incident", {
@@ -1808,12 +1808,12 @@ function sendEventToJob(id, btn){
   }).then(function(r){ return r.json(); }).then(function(j){
     if(btn) btn.disabled = false;
     if(!j.ok){ showMsg($("evMsg"), esc(j.error), "err"); return; }
-    showMsg($("evMsg"), "สร้างเหตุการณ์ <b>" + esc(j.incident_id) + "</b> แล้ว — " +
+    showMsg($("evMsg"), "เปิดงานสั่งการ <b>" + esc(j.incident_id) + "</b> แล้ว — " +
       '<a href="' + esc(j.convert_url) + '" target="_blank">ไปจ่ายงาน (เลือกประเภทงาน) →</a>', "ok");
     load();
   }).catch(function(e){
     if(btn) btn.disabled = false;
-    showMsg($("evMsg"), "สร้างเหตุการณ์ไม่สำเร็จ: " + esc(e), "err");
+    showMsg($("evMsg"), "เปิดงานสั่งการไม่สำเร็จ: " + esc(e), "err");
   });
 }
 

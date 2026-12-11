@@ -1,14 +1,14 @@
 """
 alert_service.py
-บันทึกการแจ้งเตือน MNF ที่สนใจจากหน้า NRW Monitoring ไว้ดูภายหลัง + แปลงเป็นเหตุการณ์ได้
+บันทึกการแจ้งเตือน MNF ที่สนใจจากหน้า NRW Monitoring ไว้ดูภายหลัง + เปิดงานสั่งการได้
 
 State/logic:
 - บันทึกได้เฉพาะ user ที่ login แล้ว (บังคับที่ route ด้วย login_required)
 - เห็นรายการที่บันทึกไว้ตามขอบเขตพื้นที่เดียวกับ Incidents (BranchID -> BranchGroupID)
 - RTU 1 ตัว บันทึกซ้ำไม่ได้ถ้ามีแถว 'active' (Status ไม่ใช่ 'ยกเลิกแล้ว') อยู่แล้ว
-- แปลงเป็นเหตุการณ์ / ยกเลิก: เฉพาะหัวหน้าส่วนขึ้นไป + Admin
+- เปิดงานสั่งการ / ยกเลิก: เฉพาะหัวหน้าส่วนขึ้นไป + Admin
 - แปลงซ้ำไม่ได้ถ้ามี LinkedIncidentID อยู่แล้ว
-- ยกเลิกไม่ได้ถ้าแปลงเป็นเหตุการณ์ไปแล้ว (LinkedIncidentID มีค่าแล้ว)
+- ยกเลิกไม่ได้ถ้าเปิดงานสั่งการไปแล้ว (LinkedIncidentID มีค่าแล้ว)
 - กด "ยกเลิก" = เปลี่ยน Status เป็น 'ยกเลิกแล้ว' (soft — เก็บแถวไว้เป็นประวัติ ไม่ลบทิ้ง) ทำให้ RTU
   นั้นกลับมาบันทึกใหม่ได้ทันที เพราะไม่นับเป็น 'active' อีกต่อไป
 """
@@ -133,7 +133,7 @@ def get_alert_permissions(alert: dict, user: dict) -> dict:
     """เช็คว่า user คนนี้แปลง/ยกเลิกแจ้งเตือนนี้ได้ไหม
     สิทธิ์: หัวหน้าส่วนขึ้นไป + Admin ทั้งสองการกระทำ
     - แปลงซ้ำไม่ได้ถ้ามี LinkedIncidentID อยู่แล้ว
-    - ยกเลิกไม่ได้ถ้าแปลงเป็นเหตุการณ์ไปแล้ว หรือถูกยกเลิกไปแล้ว"""
+    - ยกเลิกไม่ได้ถ้าเปิดงานสั่งการไปแล้ว หรือถูกยกเลิกไปแล้ว"""
     role = user.get("Role")
     is_admin = role == ROLE_ADMIN
     is_authorized = is_admin or role_level(role) <= ROLE_LEVELS[ROLE_SECTION_CHIEF]
@@ -144,7 +144,7 @@ def get_alert_permissions(alert: dict, user: dict) -> dict:
     can_convert = is_authorized and not already_linked and not already_cancelled
     can_cancel = is_authorized and not already_linked and not already_cancelled
 
-    # เช็คสถานะจริงของเหตุการณ์ที่เชื่อมโยงไว้ (ปิดแล้วหรือยัง) — เพื่อแสดงสถานะให้ตรงในหน้ารายการ
+    # เช็คสถานะจริงของงานสั่งการที่เชื่อมโยงไว้ (ปิดแล้วหรือยัง) — เพื่อแสดงสถานะให้ตรงในหน้ารายการ
     incident_closed = False
     if already_linked:
         linked_incident = sc.find_one("Incidents", "IncidentID", alert["LinkedIncidentID"])
@@ -161,7 +161,7 @@ def get_alert_permissions(alert: dict, user: dict) -> dict:
 
 
 def convert_alert_to_incident(alert_id: str, user: dict) -> str:
-    """แปลงแจ้งเตือนที่บันทึกไว้เป็นเหตุการณ์จริง แล้วเขียน LinkedIncidentID กลับเข้า SavedAlerts"""
+    """แปลงแจ้งเตือนที่บันทึกไว้เป็นงานสั่งการจริง แล้วเขียน LinkedIncidentID กลับเข้า SavedAlerts"""
     import incident_service  # import ในฟังก์ชัน กัน circular import (incident_service ไม่ต้องรู้จัก alert_service)
 
     alert = sc.find_one("SavedAlerts", "AlertID", alert_id)
@@ -171,10 +171,10 @@ def convert_alert_to_incident(alert_id: str, user: dict) -> str:
     perms = get_alert_permissions(alert, user)
     if not perms["can_convert"]:
         if perms["already_linked"]:
-            raise ValueError(f"แจ้งเตือนนี้ถูกสร้างเป็นเหตุการณ์ {alert['LinkedIncidentID']} ไปแล้ว")
+            raise ValueError(f"แจ้งเตือนนี้ถูกเปิดเป็นงานสั่งการ {alert['LinkedIncidentID']} ไปแล้ว")
         if perms["already_cancelled"]:
             raise ValueError("แจ้งเตือนนี้ถูกยกเลิกไปแล้ว")
-        raise PermissionError("ไม่มีสิทธิ์สร้างเหตุการณ์จากแจ้งเตือนนี้ (ต้องเป็นหัวหน้าส่วนขึ้นไป)")
+        raise PermissionError("ไม่มีสิทธิ์เปิดงานสั่งการจากแจ้งเตือนนี้ (ต้องเป็นหัวหน้าส่วนขึ้นไป)")
 
     description_parts = [
         f"บันทึกจากระบบ NRW Monitoring — RTU: {alert.get('RTUName', alert.get('RTUID', ''))}",
@@ -210,7 +210,7 @@ def cancel_alert(alert_id: str, user: dict):
     perms = get_alert_permissions(alert, user)
     if not perms["can_cancel"]:
         if perms["already_linked"]:
-            raise ValueError("ยกเลิกไม่ได้ เพราะแจ้งเตือนนี้ถูกสร้างเป็นเหตุการณ์ไปแล้ว")
+            raise ValueError("ยกเลิกไม่ได้ เพราะแจ้งเตือนนี้ถูกเปิดเป็นงานสั่งการไปแล้ว")
         if perms["already_cancelled"]:
             raise ValueError("แจ้งเตือนนี้ถูกยกเลิกไปแล้ว")
         raise PermissionError("ไม่มีสิทธิ์ยกเลิกแจ้งเตือนนี้ (ต้องเป็นหัวหน้าส่วนขึ้นไป)")
@@ -221,7 +221,7 @@ def cancel_alert(alert_id: str, user: dict):
 def cancel_alerts(alert_ids: list, user: dict) -> dict:
     """ยกเลิกหลายรายการพร้อมกัน (soft เหมือน cancel_alert) — เช็คสิทธิ์/เงื่อนไขทีละรายการเหมือนเดิม
     แล้วเขียน Status ของทุกรายการที่ผ่านลง Sheet ใน API call เดียว
-    รายการที่ไม่ผ่าน (ไม่มีสิทธิ์ / แปลงเป็นเหตุการณ์แล้ว / ยกเลิกไปแล้ว / หาไม่เจอ) จะถูกข้าม ไม่ทำให้
+    รายการที่ไม่ผ่าน (ไม่มีสิทธิ์ / เปิดงานสั่งการแล้ว / ยกเลิกไปแล้ว / หาไม่เจอ) จะถูกข้าม ไม่ทำให้
     ทั้งชุดล้มเหลว คืน {"cancelled": [AlertID...], "skipped": [(AlertID, เหตุผล)...]}"""
     to_cancel, skipped = [], []
     seen = set()
@@ -238,7 +238,7 @@ def cancel_alerts(alert_ids: list, user: dict) -> dict:
         if perms["can_cancel"]:
             to_cancel.append(alert_id)
         elif perms["already_linked"]:
-            skipped.append((alert_id, "แปลงเป็นเหตุการณ์แล้ว"))
+            skipped.append((alert_id, "เปิดงานสั่งการแล้ว"))
         elif perms["already_cancelled"]:
             skipped.append((alert_id, "ยกเลิกไปแล้ว"))
         else:
@@ -249,7 +249,7 @@ def cancel_alerts(alert_ids: list, user: dict) -> dict:
 
 
 def get_all_linked_rtu_ids() -> dict:
-    """คืน {RTUID: LinkedIncidentID} ของทุกแถวที่เชื่อมโยงเหตุการณ์แล้ว (ทั้งระบบ ไม่จำกัดขอบเขตพื้นที่
+    """คืน {RTUID: LinkedIncidentID} ของทุกแถวที่เชื่อมโยงงานสั่งการแล้ว (ทั้งระบบ ไม่จำกัดขอบเขตพื้นที่
     เพราะใช้เป็นตัวกรอง overlay บนหน้า Monitoring ซึ่งไม่ได้ scope ตามสาขาอยู่แล้วตั้งแต่ต้น)
     ใช้ตัวเดียวดึงข้อมูล RTU ทั้งหมดพร้อมกัน แทนยิง /alerts/status ทีละตัวเป็นร้อยๆ ครั้ง"""
     all_alerts = sc.get_all_records("SavedAlerts")
@@ -266,7 +266,7 @@ def get_all_linked_rtu_ids() -> dict:
 
 
 def _latest_open_incidents_by_rtu() -> dict:
-    """{RTUID: แถว Incident ล่าสุดที่ยังไม่ปิด} — เฉพาะเหตุการณ์ที่ผูก RTUID ไว้ (เปิดจากปุ่มบนกราฟ)"""
+    """{RTUID: แถว Incident ล่าสุดที่ยังไม่ปิด} — เฉพาะงานสั่งการที่ผูก RTUID ไว้ (เปิดจากปุ่มบนกราฟ)"""
     latest = {}
     for inc in sc.get_all_records("Incidents"):
         rtu_id = str(inc.get("RTUID") or "").strip()
@@ -304,12 +304,12 @@ def get_all_saved_rtu_ids() -> dict:
 
 def get_alert_status_for_rtu(rtu_id: str) -> dict:
     """เช็คสถานะแจ้งเตือนของ RTU นี้ (ใช้แสดงใน popup ของ Monitoring) คืน dict เสมอ:
-    - saved: มีแถว active อยู่ไหม (บันทึกไว้แล้ว ไม่ว่าจะแปลงเป็นเหตุการณ์หรือยัง)
+    - saved: มีแถว active อยู่ไหม (บันทึกไว้แล้ว ไม่ว่าจะเปิดงานสั่งการหรือยัง)
     - alert_id / saved_at: ข้อมูลของแถว active ล่าสุด (ถ้า saved=True)
     - note: หมายเหตุที่กรอกไว้ตอนบันทึก (ค่าว่างถ้าไม่ได้กรอก)
-    - linked / incident_id: แถวนั้นถูกแปลงเป็นเหตุการณ์แล้วหรือยัง
-    - incident_due_date / incident_status: กำหนดเสร็จ + สถานะของเหตุการณ์ที่ผูกไว้ (ถ้า linked=True)
-    - linked_at: วันที่เปิดเป็นเหตุการณ์ (LinkedIncidentAt — ถ้าว่างใช้ ReportedAt ของเหตุการณ์แทน)"""
+    - linked / incident_id: แถวนั้นถูกเปิดงานสั่งการแล้วหรือยัง
+    - incident_due_date / incident_status: กำหนดเสร็จ + สถานะของงานสั่งการที่ผูกไว้ (ถ้า linked=True)
+    - linked_at: วันที่เปิดเป็นงานสั่งการ (LinkedIncidentAt — ถ้าว่างใช้ ReportedAt ของงานสั่งการแทน)"""
     active = get_active_alert_for_rtu(rtu_id)
     try:
         open_job = _latest_open_incidents_by_rtu().get(str(rtu_id).strip())

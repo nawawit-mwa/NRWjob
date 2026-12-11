@@ -63,7 +63,7 @@ def get_dashboard_incidents(user: dict) -> list:
     if role == ROLE_VIEWER:
         return viewer_service.get_visible_incidents(user)
 
-    # Role อื่น (สาขา/กอง/ส่วน/ผู้ปฏิบัติงาน) ดูเหตุการณ์เฉพาะของสาขาตน
+    # Role อื่น (สาขา/กอง/ส่วน/ผู้ปฏิบัติงาน) ดูงานสั่งการเฉพาะของสาขาตน
     branch_id = user.get("BranchID")
     if branch_id:
         return [i for i in all_incidents if i.get("BranchID") == branch_id]
@@ -71,18 +71,18 @@ def get_dashboard_incidents(user: dict) -> list:
 
 
 def filter_active_incidents(incidents: list) -> list:
-    """ตัดเหตุการณ์ที่ปิดแล้ว (Status == ปิดแล้ว) ออกจากรายการที่จะแสดงในตาราง
+    """ตัดงานสั่งการที่ปิดแล้ว (Status == ปิดแล้ว) ออกจากรายการที่จะแสดงในตาราง
     ใช้แค่ตอน 'แสดงรายการ' เท่านั้น — ห้ามใช้แทน get_dashboard_incidents() ตรงๆ ตอนเช็คสิทธิ์เข้าดู
-    รายละเอียดเหตุการณ์ใดเหตุการณ์หนึ่ง (เช่น incident_ids_visible ใน incident_tree route) เพราะจะทำให้
-    ลิงก์ตรงไปดูเหตุการณ์ที่ปิดไปแล้ว (เช่นจากหน้า 'แสดง MNF ผิดปกติ') ขึ้น 'ไม่พบเหตุการณ์' ผิดพลาด"""
+    รายละเอียดงานสั่งการใดงานสั่งการหนึ่ง (เช่น incident_ids_visible ใน incident_tree route) เพราะจะทำให้
+    ลิงก์ตรงไปดูงานสั่งการที่ปิดไปแล้ว (เช่นจากหน้า 'แสดง MNF ผิดปกติ') ขึ้น 'ไม่พบงานสั่งการ' ผิดพลาด"""
     return [i for i in incidents if i.get("Status") != INCIDENT_STATUS_CLOSED]
 
 
 def filter_jobs_with_open_incidents(jobs: list) -> list:
-    """ตัด Job ที่เหตุการณ์แม่ (SiblingJobGroup -> IncidentID) ปิดไปแล้วออกจากหน้า 'ติดตามงาน'
-    ตัดออกทั้งหมดไม่ว่า Job เองจะเสร็จ (ปิดงานแล้ว) หรือยังไม่เสร็จก็ตาม (ถือว่าเหตุการณ์แม่ปิดแล้ว = จบ)
+    """ตัด Job ที่งานสั่งการแม่ (SiblingJobGroup -> IncidentID) ปิดไปแล้วออกจากหน้า 'ติดตามงาน'
+    ตัดออกทั้งหมดไม่ว่า Job เองจะเสร็จ (ปิดงานแล้ว) หรือยังไม่เสร็จก็ตาม (ถือว่างานสั่งการแม่ปิดแล้ว = จบ)
     ใช้เฉพาะหน้า Dashboard เท่านั้น — ห้ามใช้กับ /jobs/manage หรือ /my-jobs เพราะคนที่รับผิดชอบงาน
-    ยังต้องเห็น/ปิดงานของตัวเองได้อยู่ ไม่ว่าเหตุการณ์แม่จะถูกปิดไปก่อนแล้วหรือไม่ก็ตาม"""
+    ยังต้องเห็น/ปิดงานของตัวเองได้อยู่ ไม่ว่างานสั่งการแม่จะถูกปิดไปก่อนแล้วหรือไม่ก็ตาม"""
     closed_incident_ids = {
         i["IncidentID"] for i in sc.get_all_records("Incidents") if i.get("Status") == INCIDENT_STATUS_CLOSED
     }
@@ -90,7 +90,7 @@ def filter_jobs_with_open_incidents(jobs: list) -> list:
 
 
 # ---------------------------------------------------------------------------
-# หน้า "ติดตามเหตุการณ์" (หน้าหลัก Job Management): สถิติงานต่อเหตุการณ์ + งานเลยกำหนด
+# หน้า "ติดตามงานสั่งการ" (หน้าหลัก Job Management): สถิติงานต่องานสั่งการ + งานเลยกำหนด
 # ---------------------------------------------------------------------------
 JOB_FINISHED_STATUSES = ("ปิดงาน", "ยกเลิกงาน")
 
@@ -110,8 +110,8 @@ def is_job_overdue(job: dict, today: str) -> bool:
 
 
 def get_incident_job_stats(incidents: list, today: str) -> dict:
-    """คืน {IncidentID: {total, done, waiting, overdue}} สำหรับคอลัมน์ความคืบหน้าในตารางเหตุการณ์
-    นับจากงานทุกใบของเหตุการณ์นั้น (ผูกด้วย SiblingJobGroup) เหมือนที่ผังแสดง"""
+    """คืน {IncidentID: {total, done, waiting, overdue}} สำหรับคอลัมน์ความคืบหน้าในตารางงานสั่งการ
+    นับจากงานทุกใบของงานสั่งการนั้น (ผูกด้วย SiblingJobGroup) เหมือนที่ผังแสดง"""
     from constants import STATUS_PENDING_ASSIGNMENT
 
     wanted = {i["IncidentID"] for i in incidents}
@@ -132,8 +132,8 @@ def get_incident_job_stats(incidents: list, today: str) -> dict:
 
 
 def get_overdue_jobs_in_scope(user: dict, today: str) -> list:
-    """งานเลยกำหนดทั้งหมดในขอบเขตของ user (ข้ามทุกเหตุการณ์) เรียงจากเลยนานสุดก่อน
-    ไม่รวมงานที่เหตุการณ์แม่ปิดไปแล้ว"""
+    """งานเลยกำหนดทั้งหมดในขอบเขตของ user (ข้ามทุกงานสั่งการ) เรียงจากเลยนานสุดก่อน
+    ไม่รวมงานที่งานสั่งการแม่ปิดไปแล้ว"""
     jobs = filter_jobs_with_open_incidents(get_dashboard_jobs(user))
     overdue = [j for j in jobs if is_job_overdue(j, today)]
     return sorted(overdue, key=lambda j: str(j.get("DueDate") or ""))
@@ -270,7 +270,7 @@ def get_assignable_jobs(user: dict) -> list:
 
 def _job_in_assign_scope(job: dict, user: dict) -> bool:
     """งานนี้อยู่ในขอบเขตที่ user คนนี้มีสิทธิ์มอบหมายหรือไม่ (ใช้ร่วมกันระหว่างหน้า
-    มอบหมายงาน และปุ่มมอบหมายใน popup ของผังเหตุการณ์/dashboard ให้กติกาตรงกันเสมอ)"""
+    มอบหมายงาน และปุ่มมอบหมายใน popup ของผังงานสั่งการ/dashboard ให้กติกาตรงกันเสมอ)"""
     from constants import (
         ROLE_ADMIN, ROLE_BRANCH_MANAGER, ROLE_DIVISION_DIRECTOR,
         ROLE_SECTION_CHIEF, ROLE_ENGINEER,
@@ -290,7 +290,7 @@ def _job_in_assign_scope(job: dict, user: dict) -> bool:
 
 def get_job_permissions(job: dict, user: dict) -> dict:
     """เช็คว่า user คนนี้ทำอะไรกับ job นี้ได้บ้าง ณ สถานะปัจจุบัน (ใช้ตัดสินใจว่า
-    Node ในผังเหตุการณ์กดได้ไหม + ปุ่มไหนควรโชว์ใน popup อัปเดต)"""
+    Node ในผังงานสั่งการกดได้ไหม + ปุ่มไหนควรโชว์ใน popup อัปเดต)"""
     from auth_service import role_level
     from constants import (
         ROLE_ADMIN, ROLE_ENGINEER, ROLE_FIELD_TECH, ROLE_CONTRACTOR,
@@ -320,7 +320,7 @@ def get_job_permissions(job: dict, user: dict) -> dict:
         is_admin or (is_owner and role in BELOW_BRANCH_LEVEL_ROLES)
     )
     # มอบหมายลง: สถานะเดียวกับที่ job_service.assign_job ยอมรับ + อยู่ในขอบเขตของผู้มอบหมาย
-    # (เดิมไม่มีสิทธิ์นี้ใน popup เลย ทำให้งาน 'รอมอบหมาย' ในผังเหตุการณ์กดไม่ได้)
+    # (เดิมไม่มีสิทธิ์นี้ใน popup เลย ทำให้งาน 'รอมอบหมาย' ในผังงานสั่งการกดไม่ได้)
     can_assign = job.get("Status") in (
         STATUS_PENDING_ASSIGNMENT, STATUS_ACCEPTED, STATUS_REJECTED, STATUS_REOPENED,
     ) and (is_admin or (role in ASSIGNER_ROLES and _job_in_assign_scope(job, user)))
