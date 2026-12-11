@@ -262,11 +262,22 @@ def _open_job_types_safe():
 
 
 def _find_rtu_for_dma(dma_code: str):
-    """dma_code ในไฟล์ mediumterm = RTUID (บางแถวอาจเป็น RTUName) — คืนแถว RTUs หรือ None"""
+    """dma_code ในไฟล์ mediumterm/รายวัน = RTUID (บางแถวอาจเป็น RTUName) — คืนแถว RTUs หรือ None
+    ไม่มีในชีต RTUs: ถอด DMA จากรหัส DM-AA-BB-CC-NN -> ZoneID "AA-BB-CC" แล้วหาสาขาจากชีต Zones
+    (ผู้ใช้เลือก 2026-12-11) — คืน dict ที่มี "_derived": True"""
     code = str(dma_code or "").strip()
     if not code:
         return None
-    return sc.find_one("RTUs", "RTUID", code) or sc.find_one("RTUs", "RTUName", code)
+    rtu = sc.find_one("RTUs", "RTUID", code) or sc.find_one("RTUs", "RTUName", code)
+    if rtu:
+        return rtu
+    parts = code.split("-")
+    if len(parts) == 5 and parts[0].upper() == "DM":
+        zone_key = dashboard_service._idk("-".join(parts[1:4]))
+        for z in sc.get_all_records("Zones"):
+            if dashboard_service._idk(z.get("ZoneID")) == zone_key and str(z.get("BranchID", "")).strip():
+                return {"RTUID": code, "ZoneID": z["ZoneID"], "BranchID": z["BranchID"], "_derived": True}
+    return None
 
 
 @app.route("/rtus/open-job", methods=["POST"])
@@ -298,7 +309,8 @@ def rtu_open_job():
     try:
         rtu = _find_rtu_for_dma(dma_code)
         if not rtu:
-            return jsonify(success=False, error=f"ไม่พบ DMA {dma_code} ในตาราง RTUs"), 400
+            return jsonify(success=False, error=(
+                f"ไม่พบ {dma_code} ในตาราง RTUs และหา DMA จากรหัสไม่ได้ — ให้ Admin เพิ่ม RTU นี้ในชีตก่อน")), 400
         not_enabled = [j for j in job_type_ids if not incident_service.is_job_type_enabled(j)]
         if not_enabled:
             return jsonify(success=False, error=f"ประเภทงาน {', '.join(not_enabled)} ยังไม่เปิดให้ใช้"), 400
@@ -334,6 +346,8 @@ def rtu_open_job():
             reported_by=user["UserID"],
             source=source,
             rtu_id=rtu_id,
+            zone_id=str(rtu.get("ZoneID", "")),       # ใช้เมื่อ RTU ไม่มีในชีต (DMA ถอดจากรหัส)
+            branch_id=str(rtu.get("BranchID", "")),
         )
         job_ids = incident_service.convert_incident_to_jobs(
             incident_id, job_type_ids, user, check_role=False)

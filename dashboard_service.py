@@ -5,6 +5,7 @@ dashboard_service.py
 """
 
 import sheets_client as sc
+import live_data
 import viewer_service
 from constants import (
     ROLE_ADMIN, ROLE_DEPUTY_GOVERNOR, ROLE_ASSISTANT_GOVERNOR,
@@ -25,7 +26,7 @@ def _idk(value) -> str:
 def get_dashboard_jobs(user: dict) -> list:
     """คืนรายการ Job ที่ user คนนี้ควรเห็นในหน้า Dashboard ตามขอบเขตของ Role ตนเอง"""
     role = user.get("Role")
-    all_jobs = sc.get_all_records("Jobs")
+    all_jobs = live_data.live_jobs()
 
     if role == ROLE_ADMIN:
         return all_jobs
@@ -57,7 +58,7 @@ def get_dashboard_jobs(user: dict) -> list:
 
 def get_dashboard_incidents(user: dict) -> list:
     role = user.get("Role")
-    all_incidents = sc.get_all_records("Incidents")
+    all_incidents = live_data.live_incidents()   # ไม่รวมแถวที่ติด TEST (live_data.py)
 
     if role == ROLE_ADMIN:
         return all_incidents
@@ -124,7 +125,7 @@ def get_incident_job_stats(incidents: list, today: str) -> dict:
 
     wanted = {i["IncidentID"] for i in incidents}
     stats = {iid: {"total": 0, "done": 0, "waiting": 0, "overdue": 0} for iid in wanted}
-    for j in sc.get_all_records("Jobs"):
+    for j in live_data.live_jobs():
         iid = j.get("SiblingJobGroup")
         if iid not in stats:
             continue
@@ -224,7 +225,7 @@ def get_my_action_jobs(user: dict) -> dict:
     """
     from constants import ROLE_ENGINEER, ROLE_LEVELS, ROLE_SECTION_CHIEF, STATUS_COMPLETED_PENDING_VERIFY
 
-    all_jobs = sc.get_all_records("Jobs")
+    all_jobs = live_data.live_jobs()
     user_id = user.get("UserID")
     role = user.get("Role")
 
@@ -269,7 +270,7 @@ def get_assignable_jobs(user: dict) -> list:
     assignable_statuses = {
         STATUS_PENDING_ASSIGNMENT, STATUS_ACCEPTED, STATUS_REJECTED, STATUS_REOPENED,
     }
-    all_jobs = sc.get_all_records("Jobs")
+    all_jobs = live_data.live_jobs()
     return [
         j for j in all_jobs
         if j.get("Status") in assignable_statuses and _job_in_assign_scope(j, user)
@@ -334,7 +335,8 @@ def get_job_permissions(job: dict, user: dict) -> dict:
     ) and (is_admin or (role in ASSIGNER_ROLES and _job_in_assign_scope(job, user)))
 
     from constants import DUE_DATE_EDITOR_MAX_LEVEL
-    can_set_due = can_assign and role_level(role) <= DUE_DATE_EDITOR_MAX_LEVEL
+    # กำหนดเสร็จตอนมอบหมาย: ทุกคนที่มอบหมายได้ (2026-12-11) — DUE_DATE_EDITOR_MAX_LEVEL ใช้กับการแก้แยกต่างหาก
+    can_set_due = can_assign
 
     perms = {
         "can_assign": can_assign,

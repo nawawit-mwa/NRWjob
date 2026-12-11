@@ -60,19 +60,20 @@ def _get_user(user_id):
 # มอบหมายงาน (Manual Assign) — ระดับบนมอบหมายให้ระดับล่างชั้นใดก็ได้ (ข้ามระดับ/ข้ามกองได้)
 # ---------------------------------------------------------------------------
 def assign_job(job_id: str, to_user_id: str, by_user: dict, due_date: str = ""):
-    """due_date (ไม่บังคับ, 'yyyy-mm-dd'): กำหนดเสร็จพร้อมการมอบหมาย — ต้องเป็นหัวหน้าส่วนขึ้นไป
+    """due_date ('yyyy-mm-dd'): กำหนดเสร็จพร้อมการมอบหมาย — บังคับกรอก และทุกคนที่มอบหมายได้เป็นผู้กำหนด
+    (ผู้ใช้ขอ 2026-12-11; เดิมเฉพาะหัวหน้าส่วนขึ้นไป — การแก้กำหนดเสร็จแยกต่างหากยังจำกัดหัวหน้าส่วนขึ้นไปเหมือนเดิม)
     ตรวจสิทธิ์/รูปแบบวันที่ก่อนเขียนข้อมูลใดๆ เพื่อไม่ให้มอบหมายสำเร็จแต่กำหนดเสร็จล้มเหลวครึ่งทาง"""
     job = _get_job(job_id)
     to_user = _get_user(to_user_id)
 
     due_date = (due_date or "").strip()
+    if not due_date:
+        raise ValueError("กรุณากำหนดวันเสร็จของงานก่อนมอบหมาย")
     if due_date:
         try:
             datetime.date.fromisoformat(due_date)
         except ValueError:
             raise ValueError("รูปแบบกำหนดเสร็จไม่ถูกต้อง")
-        if role_level(by_user.get("Role")) > DUE_DATE_EDITOR_MAX_LEVEL:
-            raise PermissionError("ต้องเป็นหัวหน้าส่วนขึ้นไปเท่านั้นที่กำหนด DueDate ได้")
         bkk_today = (datetime.datetime.utcnow() + datetime.timedelta(hours=7)).date().isoformat()
         if due_date < bkk_today:
             raise ValueError("กำหนดเสร็จต้องไม่เป็นวันที่ผ่านมาแล้ว")
@@ -100,7 +101,7 @@ def assign_job(job_id: str, to_user_id: str, by_user: dict, due_date: str = ""):
 
     if due_date:
         if due_date != str(job.get("DueDate") or "")[:10]:
-            set_due_date(job_id, due_date, by_user)
+            set_due_date(job_id, due_date, by_user, check_role=False)
         else:
             # วันที่เดิม — ไม่ต้องเขียน Jobs/คำนวณ Incident ใหม่ แค่ลง log ให้ผังแสดงกำหนดเสร็จของการมอบหมายรอบนี้
             _log(job_id, ACTION_SET_DUE_DATE, by_user, notes=f"DueDate={due_date} (คงเดิม)")
@@ -241,9 +242,10 @@ def cancel_job(job_id: str, user: dict, reason: str):
 # ---------------------------------------------------------------------------
 # DueDate: กำหนดที่ระดับ Job แล้วคำนวณ Incident.DueDate = MAX ของ Job ในกลุ่มอัตโนมัติ
 # ---------------------------------------------------------------------------
-def set_due_date(job_id: str, due_date: str, user: dict):
-    """due_date: string รูปแบบ ISO date เช่น '2026-09-01'"""
-    if role_level(user.get("Role")) > DUE_DATE_EDITOR_MAX_LEVEL:
+def set_due_date(job_id: str, due_date: str, user: dict, check_role: bool = True):
+    """due_date: string รูปแบบ ISO date เช่น '2026-09-01'
+    check_role=False: เรียกจาก assign_job (ผู้มอบหมายทุกคนกำหนดเสร็จได้ตอนมอบหมาย)"""
+    if check_role and role_level(user.get("Role")) > DUE_DATE_EDITOR_MAX_LEVEL:
         raise PermissionError("ต้องเป็นหัวหน้าส่วนขึ้นไปเท่านั้นที่กำหนด DueDate ได้")
 
     job = _get_job(job_id)

@@ -34,6 +34,9 @@ def create_incident(incident_type: str, description: str, severity: str, reporte
     """
     if rtu_id:
         rtu = sc.find_one("RTUs", "RTUID", rtu_id)
+        if not rtu and zone_id and branch_id:
+            # RTU ยังไม่มีในชีต RTUs แต่ผู้เรียกหา DMA/สาขาให้แล้ว (เช่น ถอดจากรหัส DM-xx-xx-xx-nn) — ใช้ค่านั้น
+            rtu = {"ZoneID": zone_id, "BranchID": branch_id}
         if not rtu:
             raise ValueError(f"ไม่พบ RTU รหัส {rtu_id} ในระบบ")
         zone_id = rtu["ZoneID"]

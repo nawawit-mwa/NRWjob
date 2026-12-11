@@ -38,7 +38,7 @@
           {% endfor %}
         </select>
         {% if perms.can_set_due %}
-        <label class="pp-field-label">กำหนดเสร็จ</label>
+        <label class="pp-field-label">กำหนดเสร็จ (วันดำเนินการแล้วเสร็จ)</label>
         <input type="date" name="due_date" required
                value="{{ (job.DueDate|string)[:10] if job.DueDate else '' }}"
                {% if today %}min="{{ today }}"{% endif %}>
