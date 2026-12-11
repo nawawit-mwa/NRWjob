@@ -253,16 +253,25 @@ def get_all_linked_rtu_ids() -> dict:
     เพราะใช้เป็นตัวกรอง overlay บนหน้า Monitoring ซึ่งไม่ได้ scope ตามสาขาอยู่แล้วตั้งแต่ต้น)
     ใช้ตัวเดียวดึงข้อมูล RTU ทั้งหมดพร้อมกัน แทนยิง /alerts/status ทีละตัวเป็นร้อยๆ ครั้ง"""
     all_alerts = sc.get_all_records("SavedAlerts")
+    # ไม่นับงานสั่งการที่ปิดไปแล้ว (ผู้ใช้ขอ 2026-12-11: "มีงานสั่งการ" = เฉพาะที่ยังเปิดอยู่)
+    closed_ids = _closed_incident_ids()
     result = {
         a["RTUID"]: a["LinkedIncidentID"]
         for a in all_alerts
-        if a.get("LinkedIncidentID") and a.get("RTUID")
+        if a.get("LinkedIncidentID") and a.get("RTUID") and a["LinkedIncidentID"] not in closed_ids
     }
     # + job ที่เปิดตรงจากกราฟ (ปุ่ม "เปิดงาน" — Incidents.RTUID ไม่ผ่าน ALT) ที่ยังไม่ปิด: ใช้ตัวล่าสุด
     # ทับค่าจาก ALT เพราะเป็นงานที่ยังเดินอยู่จริงตอนนี้
     for rtu_id, inc in _latest_open_incidents_by_rtu().items():
         result[rtu_id] = inc["IncidentID"]
     return result
+
+
+def _closed_incident_ids() -> set:
+    return {
+        str(i.get("IncidentID")) for i in sc.get_all_records("Incidents")
+        if i.get("Status") == "ปิดแล้ว"
+    }
 
 
 def _latest_open_incidents_by_rtu() -> dict:
@@ -317,45 +326,35 @@ def get_alert_status_for_rtu(rtu_id: str) -> dict:
         print(f"[alert_service] อ่าน Incidents ไม่สำเร็จ: {e}")
         open_job = None
 
-    if not active:
-        if not open_job:
-            return {"saved": False, "linked": False}
-        # ไม่มี ALT แต่มี job ที่เปิดตรงจากกราฟและยังไม่ปิด
-        return {
-            "saved": False,
-            "linked": True,
-            "incident_id": open_job["IncidentID"],
-            "incident_due_date": str(open_job.get("DueDate", "") or ""),
-            "incident_status": str(open_job.get("Status", "") or ""),
-            "linked_at": str(open_job.get("ReportedAt", "") or ""),
-        }
-
-    result = {
-        "saved": True,
-        "alert_id": active["AlertID"],
-        "saved_at": active.get("SavedAt", ""),
-        "note": str(active.get("Note", "") or ""),
-        "linked": bool(active.get("LinkedIncidentID")),
-    }
-    if not result["linked"] and open_job:
-        result.update({
-            "linked": True,
-            "incident_id": open_job["IncidentID"],
-            "incident_due_date": str(open_job.get("DueDate", "") or ""),
-            "incident_status": str(open_job.get("Status", "") or ""),
-            "linked_at": str(open_job.get("ReportedAt", "") or ""),
-        })
-        return result
-    if result["linked"]:
-        result["incident_id"] = active["LinkedIncidentID"]
-        # อ่านกำหนดเสร็จจาก Incidents (Incident.DueDate = MAX ของ Job ในกลุ่ม) — อ่านไม่ได้ก็ไม่ให้
-        # endpoint ทั้งตัวพัง ส่งค่าว่างไปแทน (popup จะแสดง "ยังไม่กำหนด")
+    # งานสั่งการที่ผูกผ่าน ALT — นับเฉพาะที่ยังไม่ปิด (ปิดแล้ว = ไม่แสดงว่า "มีงานสั่งการ")
+    alt_job = None
+    if active and active.get("LinkedIncidentID"):
         try:
-            incident = sc.find_one("Incidents", "IncidentID", active["LinkedIncidentID"]) or {}
+            inc = sc.find_one("Incidents", "IncidentID", active["LinkedIncidentID"]) or {}
         except Exception as e:
             print(f"[alert_service] อ่าน Incident {active['LinkedIncidentID']} ไม่สำเร็จ: {e}")
-            incident = {}
-        result["incident_due_date"] = str(incident.get("DueDate", "") or "")
-        result["incident_status"] = str(incident.get("Status", "") or "")
-        result["linked_at"] = str(active.get("LinkedIncidentAt", "") or incident.get("ReportedAt", "") or "")
+            inc = {}
+        if inc.get("Status") != "ปิดแล้ว":
+            alt_job = dict(inc, IncidentID=active["LinkedIncidentID"])
+            alt_job["_linked_at"] = active.get("LinkedIncidentAt", "") or inc.get("ReportedAt", "")
+
+    # ใช้ job ที่เปิดตรงจากกราฟก่อน (ล่าสุด) ไม่มีค่อยใช้ตัวที่ผูกผ่าน ALT
+    job = open_job or alt_job
+    if active:
+        result = {
+            "saved": True,
+            "alert_id": active["AlertID"],
+            "saved_at": active.get("SavedAt", ""),
+            "note": str(active.get("Note", "") or ""),
+        }
+    else:
+        result = {"saved": False}
+    result["linked"] = bool(job)
+    if job:
+        result.update({
+            "incident_id": job["IncidentID"],
+            "incident_due_date": str(job.get("DueDate", "") or ""),
+            "incident_status": str(job.get("Status", "") or ""),
+            "linked_at": str(job.get("_linked_at") or job.get("ReportedAt", "") or ""),
+        })
     return result
