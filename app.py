@@ -175,8 +175,10 @@ def monitoring():
     user = get_optional_user()
     # จำกัด tab "การดำเนินการ" (บันทึกสถานะงาน) ให้เฉพาะวิศวกรขึ้นไปเท่านั้น (เดิมเปิดให้ทุกคน)
     can_manage_job = bool(user) and auth_service.role_level(user.get("Role")) <= ROLE_LEVELS[ROLE_ENGINEER]
+    open_job_types = _open_job_types_safe() if user else []
     return render_template(
-        "monitoring.html", user=user, active_page="monitoring", can_manage_job=can_manage_job
+        "monitoring.html", user=user, active_page="monitoring", can_manage_job=can_manage_job,
+        open_job_types=open_job_types
     )
 
 
@@ -266,10 +268,10 @@ def _find_rtu_for_dma(dma_code: str):
     return sc.find_one("RTUs", "RTUID", code) or sc.find_one("RTUs", "RTUName", code)
 
 
-@app.route("/mediumterm/open-job", methods=["POST"])
+@app.route("/rtus/open-job", methods=["POST"])
 @login_required
-def mediumterm_open_job():
-    """ปุ่ม "เปิดงาน" ใน popup กราฟ (ติดตาม MNF ช่วง 60 วัน / เทียบ ก.ย.) — สร้างเหตุการณ์ของ DMA นี้
+def rtu_open_job():
+    """ปุ่ม "เปิดงาน" ใน popup กราฟ (ติดตาม MNF/RTU รายวัน / ช่วง 60 วัน / เทียบ ก.ย.) — สร้างเหตุการณ์ของ DMA นี้
     พร้อมงานตามประเภทที่ติ๊กในครั้งเดียว ทุกคนที่ login กดได้ (ผู้ใช้กำหนด 2026-12-11)
     ถ้า DMA นี้มีเหตุการณ์ที่ยังไม่ปิดอยู่แล้ว ตอบ needs_confirm ก่อน (ฝั่งหน้าเว็บถามยืนยันแล้วส่ง force=1 มาใหม่)"""
     user = request.current_user
@@ -285,6 +287,7 @@ def mediumterm_open_job():
         severity = "กลาง"
     force = str(data.get("force", "")) in ("1", "true", "True")
     source_page = str(data.get("source_page", "")).strip()
+    case_label = str(data.get("case", "")).strip()[:20]
 
     if not dma_code:
         return jsonify(success=False, error="ไม่ระบุ DMA"), 400
@@ -317,16 +320,26 @@ def mediumterm_open_job():
                     f"สาขา {branch_id} ยังไม่มีส่วนงานรองรับประเภทงาน {j} "
                     f"(ตรวจ SectionTypes/Divisions/Sections)")), 400
 
+        if source_page == "รายวัน":
+            incident_type = f"MNF ผิดปกติ ({case_label})" if case_label else "MNF ผิดปกติ"
+            source = "กราฟ MNF รายวัน"
+        else:
+            incident_type = "MNF/น้ำเข้าเพิ่มขึ้น" + (f" ({source_page})" if source_page else "")
+            source = "กราฟ MNF ระยะกลาง"
         incident_id = incident_service.create_incident(
-            incident_type="MNF/น้ำเข้าเพิ่มขึ้น" + (f" ({source_page})" if source_page else ""),
+            incident_type=incident_type,
             description=description or f"เปิดงานจากกราฟ DMA {dma_code}",
             severity=severity,
             reported_by=user["UserID"],
-            source="กราฟ MNF ระยะกลาง",
+            source=source,
             rtu_id=rtu_id,
         )
         job_ids = incident_service.convert_incident_to_jobs(
             incident_id, job_type_ids, user, check_role=False)
+        try:
+            alert_service.link_active_alert_to_incident(rtu_id, incident_id)
+        except Exception as e:  # ผูก ALT ไม่ได้ไม่ควรทำให้การเปิด job ที่สำเร็จแล้วกลายเป็น error
+            print(f"[rtu_open_job] ผูก ALT ของ {rtu_id} กับ {incident_id} ไม่สำเร็จ: {e}")
     except (PermissionError, ValueError) as e:
         return jsonify(success=False, error=str(e)), 400
     except Exception as e:

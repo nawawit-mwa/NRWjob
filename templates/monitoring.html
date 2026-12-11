@@ -356,10 +356,6 @@
       <div id="mHardBanner" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:10px;background:var(--red-soft);border:1px solid var(--red);color:var(--red);font-size:12.5px;font-weight:600;">⚡ <span id="mHardBannerText"></span></div>
       <div id="mFaultBanner" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:10px;background:var(--purple-soft);border:1px solid var(--purple);color:var(--purple);font-size:12.5px;font-weight:600;">🟣 <span id="mFaultBannerText"></span></div>
       <div id="mFallbackBanner" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:10px;background:var(--amber-soft);border:1px solid var(--amber);color:var(--amber);font-size:12.5px;font-weight:600;">📅 <span id="mFallbackBannerText"></span></div>
-      <div id="mRemarkPanel" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:10px;background:var(--remark-soft);border:1px solid var(--remark);color:var(--remark);font-size:12.5px;">
-        <div style="font-weight:700;margin-bottom:4px;">📌 หมายเหตุจากระบบ / Remark<span id="mRemarkCategory" class="mono" style="font-weight:400;font-size:11px;"></span></div>
-        <div id="mRemarkText" style="font-weight:400;white-space:pre-wrap;"></div>
-      </div>
 
       <div id="mAlertStatusBadge" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:10px;font-size:12.5px;font-weight:600;"></div>
 
@@ -391,8 +387,40 @@
     </div>
 
     <div id="tabJob" class="mtab-panel">
+      {% if user %}
+      <div id="dOpenJobPanel" style="margin-bottom:12px;padding:12px 14px;border-radius:10px;background:var(--panel-2);border:1px solid var(--border);">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div style="font-weight:700;font-size:13px;">🛠️ เปิดงานจาก RTU นี้</div>
+          <button type="button" id="dOpenJobToggle" class="theme-toggle" style="cursor:pointer;font-weight:600;">＋ เปิดงาน</button>
+        </div>
+        <div id="dOpenJobForm" style="display:none;margin-top:10px;">
+          {% if open_job_types %}
+          <div style="font-size:12px;color:var(--text-dim);">เลือกงานที่จะเปิด (สร้าง 1 งานต่อ 1 ข้อ แล้วไปมอบหมายต่อในหน้าติดตามงาน)</div>
+          <div id="dOpenJobTypes" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 14px;margin:6px 0 10px;">
+            {% for jt in open_job_types %}
+            <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;"><input type="checkbox" value="{{ jt.JobTypeID }}" style="width:auto;margin:0;" {{ 'checked' if loop.first }}> {{ jt.JobTypeName }}</label>
+            {% endfor %}
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <textarea id="dOpenJobDesc" rows="2" placeholder="รายละเอียด (ถ้าไม่กรอก ระบบใส่ชื่อ RTU ให้)"
+                      style="flex:1;min-width:220px;font-family:inherit;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text);font-size:12.5px;"></textarea>
+            <select id="dOpenJobSeverity" title="ความรุนแรง"
+                    style="font-family:inherit;padding:7px 8px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text);font-size:12.5px;">
+              <option value="สูง">สูง</option>
+              <option value="กลาง" selected>กลาง</option>
+              <option value="ต่ำ">ต่ำ</option>
+            </select>
+            <button type="button" id="dOpenJobSubmit" class="theme-toggle" style="cursor:pointer;font-weight:600;">ยืนยันเปิดงาน</button>
+          </div>
+          {% else %}
+          <div style="font-size:12px;color:var(--red);">ยังไม่มีประเภทงานที่เปิดใช้ใน Sheet JobTypes — ให้ Admin เพิ่มก่อน</div>
+          {% endif %}
+          <div id="dOpenJobMsg" style="font-size:12px;margin-top:8px;"></div>
+        </div>
+      </div>
+      {% endif %}
       <div id="mAlertLinkedPanel" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:10px;background:rgba(7,156,0,.14);border:1px solid var(--green);color:var(--green);font-size:12.5px;font-weight:600;">
-        ✅ เปิดเป็นเหตุการณ์แล้ว: <span id="mAlertLinkedIncident" class="mono"></span><span id="mAlertLinkedDate"></span>
+        ✅ เปิด job แล้ว: <span id="mAlertLinkedIncident" class="mono"></span><span id="mAlertLinkedDate"></span>
         <div id="mAlertLinkedDue"></div>
       </div>
 
@@ -402,7 +430,7 @@
       </div>
 
       <div id="mAlertSavePanel" style="display:none;margin-bottom:12px;padding:12px 14px;border-radius:10px;background:var(--panel-2);border:1px solid var(--border);">
-        <div style="font-weight:600;font-size:12.5px;margin-bottom:8px;">📝 บันทึกการแจ้งเตือนนี้ไว้ดูภายหลัง / สามารถแปลงเป็น "เหตุการณ์" เพื่อจ่ายงานต่อส่วน Job Management ได้</div>
+        <div style="font-weight:600;font-size:12.5px;margin-bottom:8px;">📝 บันทึกการแจ้งเตือนนี้ไว้ดูภายหลัง (ถ้าจะสั่งงานเลย ใช้ "เปิดงาน" ด้านบน)</div>
         <textarea id="mAlertNote" rows="2" placeholder="หมายเหตุเพิ่มเติม (ถ้ามี)"
                   style="width:100%;font-family:inherit;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text);font-size:12.5px;margin-bottom:8px;"></textarea>
         <button type="button" id="mAlertSaveBtn" class="theme-toggle" onclick="saveCurrentAlert()"
@@ -477,7 +505,9 @@ const IS_LOGGED_IN = {{ 'true' if user else 'false' }};
 // ไม่ login) และบันทึกการแจ้งเตือน MNF (ย้ายมาจาก tab กราฟ/วิเคราะห์ เดิมเปิดให้ทุกคนที่ login แล้ว —
 // ตอนนี้แคบลงเหลือวิศวกรขึ้นไปเหมือนกันทั้ง tab ตามที่ยืนยันไว้)
 const CAN_MANAGE_JOB = {{ 'true' if can_manage_job else 'false' }};
-if(!CAN_MANAGE_JOB){
+// 2026-12-11: tab นี้มีปุ่ม "เปิดงาน" ที่ทุกคนที่ login กดได้ → แสดง tab ให้ทุกคนที่ login
+// (ฟอร์มบันทึกการแจ้งเตือน ALT ข้างในยังจำกัดวิศวกรขึ้นไปเหมือนเดิม ด้วย CAN_MANAGE_JOB)
+if(!IS_LOGGED_IN){
   const jobTabBtn = document.getElementById('mJobTabBtn');
   if(jobTabBtn) jobTabBtn.style.display = 'none';
 }
@@ -524,6 +554,81 @@ const JOB_SHEET_NAME = 'job_log';
 const JOB_API_URL    = 'https://script.google.com/macros/s/AKfycbyDwcnc_RRAaeZ4VRTdSLqb-ROx-tyMQCw0wXjQZT2Euajmi7DjwTRFOG2BTqgoFBBQJA/exec';
                               // Apps Script Web App ที่ deploy แล้ว — ใช้เชื่อมต่อ job_log จริงบน Google Sheets
                               // (ปล่อยว่างไว้ '' = กลับไปทำงานโหมดจำลอง เก็บ log ในหน่วยความจำเบราว์เซอร์ชั่วคราวแทน)
+
+// ---- ปุ่ม "เปิดงาน" ใน tab การดำเนินการ (ทุกคนที่ login) — ใช้ endpoint เดียวกับหน้า MNF ระยะกลาง ----
+const OPEN_JOB_URL = '{{ url_for("rtu_open_job") }}';
+let currentModalCase = '';
+
+function resetDailyOpenJobForm(){
+  const form = document.getElementById('dOpenJobForm');
+  if(!form) return;
+  form.style.display = 'none';
+  const msg = document.getElementById('dOpenJobMsg');
+  msg.style.color = ''; msg.innerHTML = '';
+  const desc = document.getElementById('dOpenJobDesc');
+  if(desc) desc.value = '';
+  const btn = document.getElementById('dOpenJobSubmit');
+  if(btn){ btn.disabled = false; btn.textContent = 'ยืนยันเปิดงาน'; }
+  document.querySelectorAll('#dOpenJobTypes input').forEach((cb, i) => { cb.checked = i === 0; });
+}
+
+function sendDailyOpenJob(force){
+  const rtuId = currentJobRtuId;
+  const btn = document.getElementById('dOpenJobSubmit');
+  const msg = document.getElementById('dOpenJobMsg');
+  const ids = Array.from(document.querySelectorAll('#dOpenJobTypes input:checked')).map(cb => cb.value);
+  if(!rtuId) return;
+  if(!ids.length){ msg.style.color = 'var(--red)'; msg.textContent = 'กรุณาเลือกงานอย่างน้อย 1 งาน'; return; }
+  btn.disabled = true; btn.textContent = 'กำลังเปิดงาน...';
+  msg.style.color = ''; msg.textContent = '';
+  fetch(OPEN_JOB_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+    body: JSON.stringify({
+      dma_code: rtuId, job_type_ids: ids, source_page: 'รายวัน', case: currentModalCase,
+      description: document.getElementById('dOpenJobDesc').value,
+      severity: document.getElementById('dOpenJobSeverity').value,
+      force: force ? '1' : '',
+    }),
+  })
+    .then(r => r.json().catch(() => ({ success: false, error: 'เซิร์ฟเวอร์ตอบกลับผิดรูปแบบ' })))
+    .then(data => {
+      if(currentJobRtuId !== rtuId) return;   // เปลี่ยนไปดู RTU อื่นแล้วระหว่างรอ
+      if(data.needs_confirm){
+        btn.disabled = false; btn.textContent = 'ยืนยันเปิดงาน';
+        if(confirm(`${rtuId} มีงานที่ยังไม่ปิดอยู่แล้ว: ${data.incident_ids.join(', ')}\nต้องการเปิดงานใหม่เพิ่มอีกใช่หรือไม่?`)) sendDailyOpenJob(true);
+        return;
+      }
+      if(!data.success){
+        btn.disabled = false; btn.textContent = 'ยืนยันเปิดงาน';
+        msg.style.color = 'var(--red)';
+        msg.textContent = data.login_required ? 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่' : (data.error || 'เปิดงานไม่สำเร็จ');
+        return;
+      }
+      btn.textContent = 'เปิดงานแล้ว';
+      msg.style.color = 'var(--green)';
+      msg.innerHTML = `✅ เปิด job แล้ว: <a href="${data.tree_url}" target="_blank" rel="noopener">${escapeHtml(data.incident_id)}</a>`
+        + ` (${data.job_ids.length} งาน: ${escapeHtml(data.job_ids.join(', '))}) — ไปมอบหมายต่อในหน้าติดตามงาน`;
+      // อัปเดตตัวนับ/ตัวกรอง "เปิด job แล้ว" และแผงสถานะทันที ไม่ต้องรอรีเฟรช
+      linkedIncidentMap[rtuId] = data.incident_id;
+      renderKpis(); renderCards(); renderPriority();
+      refreshAlertStatusPanel(rtuId);
+    })
+    .catch(() => {
+      btn.disabled = false; btn.textContent = 'ยืนยันเปิดงาน';
+      msg.style.color = 'var(--red)'; msg.textContent = 'เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง';
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const toggle = document.getElementById('dOpenJobToggle');
+  if(toggle) toggle.addEventListener('click', () => {
+    const form = document.getElementById('dOpenJobForm');
+    form.style.display = form.style.display === 'none' ? 'block' : 'none';
+  });
+  const submit = document.getElementById('dOpenJobSubmit');
+  if(submit) submit.addEventListener('click', () => sendDailyOpenJob(false));
+});
 
 const ASSIGNEE_OPTIONS = ['ทีม สปน. สาขา','ทีม ฝจส.','ทีม บริหารข้อมูล'];
 const JOBSTATUS_OPTIONS = ['อยู่ระหว่างดำเนินการ','ดำเนินการแล้ว','ปิดงาน'];
@@ -1044,8 +1149,9 @@ async function refreshFromCsv(isFirstLoad){
   try{
     const [envelopeRows, seriesRows, summaryRows, ignoreSet, remarksByDma, linkedMap, savedMap] = await Promise.all([
       loadCsv(ENVELOPE_CSV_URL), loadCsv(SERIES_CSV_URL), loadCsv(SUMMARY_CSV_URL), loadIgnoreList(IGNORE_CSV_URL),
-      loadRemarksMap(REMARK_CSV_URL),   // "มีหมายเหตุ" กลับมาอ่านจากชีท remark เดิมแทน job_log ตามที่สั่ง
-      // (loadRemarksMapFromJobLog() ยังเก็บไว้เหมือนเดิม ไม่ได้ลบ — สลับกลับมาใช้ได้ทันทีถ้าต้องการในอนาคต)
+      // 2026-12-11: เอาการแสดงผล remark ออกทุกหน้าตามที่ผู้ใช้สั่ง — ไม่โหลดชีท remark แล้ว (ไม่มี DM ไหน
+      // "มีหมายเหตุ" = ไม่มี badge 📌 / แผงหมายเหตุ และสถานะไม่ถูกแทนเป็น "มีหมายเหตุ" อีก)
+      Promise.resolve({}),
       IS_LOGGED_IN
         ? fetch('/alerts/linked-map').then(res => res.json()).catch(() => ({}))
         : Promise.resolve({}),   // ไม่ login ไม่ต้องยิงเลย (endpoint บังคับ login_required อยู่แล้วด้วย)
@@ -1287,7 +1393,7 @@ function emptyFilterMessage(){
   if(activeRegion !== 'ทั้งหมด') parts.push(`เขต "${activeRegion}"`);
   if(activeBranch) parts.push(`สาขา "${branchNameById(activeBranch)}"`);
   if(activeStatusFilter) parts.push(`สถานะ "${STATUS_LABEL[activeStatusFilter]}"`);
-  if(activeIncidentFilter) parts.push(`"เปิดเป็นเหตุการณ์แล้ว"`);
+  if(activeIncidentFilter) parts.push(`"เปิด job แล้ว"`);
   if(activeNfHighFilter) parts.push(`ป้าย "NF สูง"`);
   if(searchQuery) parts.push(`คำค้นหา "${searchQuery}"`);
   return parts.length ? `ไม่พบ RTUที่ตรงกับ ${parts.join(' และ ')}` : 'ไม่มีข้อมูล DM';
@@ -1326,15 +1432,15 @@ function renderKpis(){
       <div class="val mono">${regionData.filter(isNfHigh).length}</div>
     </div>` : '')
     + (IS_LOGGED_IN ? `
-    <div class="kpi ${activeIncidentFilter?'active':''}" onclick="toggleIncidentFilter()" title="คลิกเพื่อกรองเฉพาะ RTU ที่เปิดเป็นเหตุการณ์แล้ว (คลิกซ้ำเพื่อล้าง)">
-      <div class="label">เปิดเหตุการณ์แล้ว</div>
+    <div class="kpi ${activeIncidentFilter?'active':''}" onclick="toggleIncidentFilter()" title="คลิกเพื่อกรองเฉพาะ RTU ที่เปิด job แล้ว (คลิกซ้ำเพื่อล้าง)">
+      <div class="label">เปิด job แล้ว</div>
       <div class="val mono">${regionData.filter(d => linkedIncidentMap[d.code]).length}</div>
     </div>` : '');
   const filterNote = document.getElementById('statusFilterNote');
   if(filterNote){
     const noteParts = [];
     if(activeStatusFilter) noteParts.push(`"${STATUS_LABEL[activeStatusFilter]}"`);
-    if(activeIncidentFilter) noteParts.push(`"เปิดเหตุการณ์แล้ว"`);
+    if(activeIncidentFilter) noteParts.push(`"เปิด job แล้ว"`);
     if(activeNfHighFilter) noteParts.push(`"NF สูง"`);
     filterNote.style.display = noteParts.length ? '' : 'none';
     filterNote.textContent = noteParts.length ? `🔍 กำลังกรองเฉพาะ ${noteParts.join(' + ')} — คลิกการ์ดเดิมอีกครั้งเพื่อล้างตัวกรอง` : '';
@@ -1572,17 +1678,9 @@ function openModal(code){
   // document.getElementById('jobStatus').value = '';
   // document.getElementById('jobStep').value = '';
   // document.getElementById('jobRemark').value = '';
-  // แผงหมายเหตุใน popup ใช้แหล่งข้อมูลเดียวกับ badge 📌/ตัวกรอง/ตัวนับ KPI เสมอ (d.a.remark)
-  // ไม่ดึงจาก job_log แยกต่างหากอีกต่อไป — ถ้าวันหลังสลับแหล่ง badge ไปที่อื่น แผงนี้จะตามไปเองอัตโนมัติ
-  // เพราะอ่านจากตัวแปรเดียวกัน ไม่ต้องแก้ 2 จุด
-  const remarkPanel = document.getElementById('mRemarkPanel');
-  if(d.a.hasRemark && d.a.remark){
-    remarkPanel.style.display = 'block';
-    document.getElementById('mRemarkCategory').textContent = d.a.remark.category ? ` · ${d.a.remark.category}` : '';
-    document.getElementById('mRemarkText').textContent = d.a.remark.text || '(ไม่มีข้อความรายละเอียด)';
-  } else {
-    remarkPanel.style.display = 'none';
-  }
+  // แผงหมายเหตุ (remark) ใน popup เอาออกแล้ว 2026-12-11
+  currentModalCase = (d.a && d.a.case) || '';
+  resetDailyOpenJobForm();
   // fetchJobLogs(d.code);   // [ปิดชั่วคราว 2026-10-06] ตาราง Audit Log ถูก comment ออกจาก HTML แล้ว
 
   // แผงบันทึก/สถานะแจ้งเตือน MNF — ดึงสถานะจาก /alerts/status ครั้งเดียว ใช้ตัดสินใจว่าจะโชว์
@@ -1867,6 +1965,7 @@ function jobStatusColor(status){
 function updateRemarkPanelFromJobLog(rtuId){
   if(currentJobRtuId !== rtuId) return; // กันข้อมูลเก่าจาก fetch ที่ค้างมาทับ modal ที่เปิดใหม่แล้ว
   const remarkPanel = document.getElementById('mRemarkPanel');
+  if(!remarkPanel) return;   // แผงหมายเหตุเอาออกจากหน้าแล้ว (2026-12-11)
   const catEl = document.getElementById('mRemarkCategory');
   const textEl = document.getElementById('mRemarkText');
 
@@ -1909,7 +2008,6 @@ async function fetchJobLogs(rtuId){
     if(currentJobRtuId !== rtuId) return;
     jobLogsCache = [];
     tbody.innerHTML = `<tr><td colspan="5" class="job-log-empty" style="color:var(--red);">⚠️ โหลดประวัติไม่สำเร็จ (${escapeHtml(err.message)}) — ตรวจสอบว่า deploy Apps Script Web App แล้วและตั้งค่า JOB_API_URL ถูกต้อง</td></tr>`;
-    document.getElementById('mRemarkPanel').style.display = 'none';
   }
 }
 
@@ -2023,14 +2121,15 @@ async function refreshAlertStatusPanel(rtuId){
     const json = await res.json();
     if(currentJobRtuId !== rtuId) return; // ผู้ใช้เปิด modal อื่นไปแล้วระหว่างรอ fetch
 
-    if(json && json.saved){
+    if(json && (json.saved || json.linked)){
       // badge อ่านอย่างเดียวใน tab วิเคราะห์ — เห็นได้ทุกคนไม่ว่าจะมีสิทธิ์บันทึกหรือไม่
       statusBadge.style.display = 'block';
       if(json.linked){
         statusBadge.style.background = 'rgba(7,156,0,.14)';
         statusBadge.style.border = '1px solid var(--green)';
         statusBadge.style.color = 'var(--green)';
-        statusBadge.innerHTML = `✅ เปิดเป็นเหตุการณ์แล้ว: ${incidentLinkHtml(json.incident_id)}${json.linked_at ? ` เมื่อ ${escapeHtml(formatDateDDMMYYYY(json.linked_at))}` : ''} (บันทึกการเตือนเพื่อตรวจสอบ ${alertLinkHtml(json.alert_id)} เมื่อ ${escapeHtml(formatDateDDMMYYYY(json.saved_at))})`
+        statusBadge.innerHTML = `✅ เปิด job แล้ว: ${incidentLinkHtml(json.incident_id)}${json.linked_at ? ` เมื่อ ${escapeHtml(formatDateDDMMYYYY(json.linked_at))}` : ''}`
+          + (json.alert_id ? ` (บันทึกการเตือนเพื่อตรวจสอบ ${alertLinkHtml(json.alert_id)} เมื่อ ${escapeHtml(formatDateDDMMYYYY(json.saved_at))})` : '')
           + incidentDueLineHtml(json.incident_due_date, json.incident_status)
           + alertNoteLineHtml(json.note);
       } else {
@@ -2044,18 +2143,19 @@ async function refreshAlertStatusPanel(rtuId){
 
     if(!CAN_MANAGE_JOB) return; // ฟอร์มบันทึก/แผงในนี้ต่อไปอยู่ใน tab การดำเนินการ จำกัดวิศวกรขึ้นไปเท่านั้น
 
+    if(json && json.linked){
+      // มี job เปิดอยู่แล้ว (ผ่าน ALT หรือเปิดตรงจากปุ่ม "เปิดงาน") — แสดงได้ทั้งที่ยังไม่มี ALT
+      linkedPanel.style.display = 'block';
+      document.getElementById('mAlertLinkedIncident').innerHTML = incidentLinkHtml(json.incident_id);
+      document.getElementById('mAlertLinkedDate').textContent = json.linked_at ? ` เมื่อ ${formatDateDDMMYYYY(json.linked_at)}` : '';
+      document.getElementById('mAlertLinkedDue').innerHTML = incidentDueLineHtml(json.incident_due_date, json.incident_status);
+    }
     if(json && json.saved){
       // มีการบันทึกไว้แล้ว (ยัง active) — ห้ามบันทึกซ้ำ โชว์แผง "บันทึกแล้ว" แทนฟอร์ม
       savedPanel.style.display = 'block';
       document.getElementById('mAlertSavedId').innerHTML = alertLinkHtml(json.alert_id);
       document.getElementById('mAlertSavedDate').textContent = formatDateDDMMYYYY(json.saved_at);
       document.getElementById('mAlertSavedNote').innerHTML = alertNoteLineHtml(json.note);
-      if(json.linked){
-        linkedPanel.style.display = 'block';
-        document.getElementById('mAlertLinkedIncident').innerHTML = incidentLinkHtml(json.incident_id);
-        document.getElementById('mAlertLinkedDate').textContent = json.linked_at ? ` เมื่อ ${formatDateDDMMYYYY(json.linked_at)}` : '';
-        document.getElementById('mAlertLinkedDue').innerHTML = incidentDueLineHtml(json.incident_due_date, json.incident_status);
-      }
     } else {
       // ยังไม่เคยบันทึก (หรือบันทึกเดิมถูกยกเลิกไปแล้ว) — โชว์ฟอร์มบันทึกใหม่ได้ตามปกติ
       savePanel.style.display = 'block';
@@ -2277,7 +2377,6 @@ async function submitJobLog(){
             dRef.a.hasRemark = false;
             dRef.a.remark = null;
           }
-          document.getElementById('mRemarkPanel').style.display = 'none';
           renderKpis(); renderCards(); renderPriority();
         }
         // ถ้า success=false (เช่น สิทธิ์ไม่พอ) หรือ removed=false (ไม่มี remark อยู่แล้ว) ไม่ต้องแจ้งอะไรเพิ่ม

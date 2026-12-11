@@ -253,11 +253,39 @@ def get_all_linked_rtu_ids() -> dict:
     เพราะใช้เป็นตัวกรอง overlay บนหน้า Monitoring ซึ่งไม่ได้ scope ตามสาขาอยู่แล้วตั้งแต่ต้น)
     ใช้ตัวเดียวดึงข้อมูล RTU ทั้งหมดพร้อมกัน แทนยิง /alerts/status ทีละตัวเป็นร้อยๆ ครั้ง"""
     all_alerts = sc.get_all_records("SavedAlerts")
-    return {
+    result = {
         a["RTUID"]: a["LinkedIncidentID"]
         for a in all_alerts
         if a.get("LinkedIncidentID") and a.get("RTUID")
     }
+    # + job ที่เปิดตรงจากกราฟ (ปุ่ม "เปิดงาน" — Incidents.RTUID ไม่ผ่าน ALT) ที่ยังไม่ปิด: ใช้ตัวล่าสุด
+    # ทับค่าจาก ALT เพราะเป็นงานที่ยังเดินอยู่จริงตอนนี้
+    for rtu_id, inc in _latest_open_incidents_by_rtu().items():
+        result[rtu_id] = inc["IncidentID"]
+    return result
+
+
+def _latest_open_incidents_by_rtu() -> dict:
+    """{RTUID: แถว Incident ล่าสุดที่ยังไม่ปิด} — เฉพาะเหตุการณ์ที่ผูก RTUID ไว้ (เปิดจากปุ่มบนกราฟ)"""
+    latest = {}
+    for inc in sc.get_all_records("Incidents"):
+        rtu_id = str(inc.get("RTUID") or "").strip()
+        if not rtu_id or inc.get("Status") == "ปิดแล้ว":
+            continue
+        if rtu_id not in latest or str(inc.get("ReportedAt", "")) > str(latest[rtu_id].get("ReportedAt", "")):
+            latest[rtu_id] = inc
+    return latest
+
+
+def link_active_alert_to_incident(rtu_id: str, incident_id: str):
+    """ผูก ALT ที่บันทึกไว้ (ยัง active และยังไม่ผูก) ของ RTU นี้เข้ากับ job ที่เพิ่งเปิดจากกราฟ
+    กัน ALT ค้างอยู่ในรายการ "รอเปิดงาน" ทั้งที่เปิด job ไปแล้ว — ไม่มี ALT ก็ไม่ทำอะไร"""
+    active = get_active_alert_for_rtu(rtu_id)
+    if active and not active.get("LinkedIncidentID"):
+        sc.update_row("SavedAlerts", "AlertID", active["AlertID"], {
+            "LinkedIncidentID": incident_id,
+            "LinkedIncidentAt": _now(),
+        })
 
 
 def get_all_saved_rtu_ids() -> dict:
@@ -283,8 +311,24 @@ def get_alert_status_for_rtu(rtu_id: str) -> dict:
     - incident_due_date / incident_status: กำหนดเสร็จ + สถานะของเหตุการณ์ที่ผูกไว้ (ถ้า linked=True)
     - linked_at: วันที่เปิดเป็นเหตุการณ์ (LinkedIncidentAt — ถ้าว่างใช้ ReportedAt ของเหตุการณ์แทน)"""
     active = get_active_alert_for_rtu(rtu_id)
+    try:
+        open_job = _latest_open_incidents_by_rtu().get(str(rtu_id).strip())
+    except Exception as e:
+        print(f"[alert_service] อ่าน Incidents ไม่สำเร็จ: {e}")
+        open_job = None
+
     if not active:
-        return {"saved": False, "linked": False}
+        if not open_job:
+            return {"saved": False, "linked": False}
+        # ไม่มี ALT แต่มี job ที่เปิดตรงจากกราฟและยังไม่ปิด
+        return {
+            "saved": False,
+            "linked": True,
+            "incident_id": open_job["IncidentID"],
+            "incident_due_date": str(open_job.get("DueDate", "") or ""),
+            "incident_status": str(open_job.get("Status", "") or ""),
+            "linked_at": str(open_job.get("ReportedAt", "") or ""),
+        }
 
     result = {
         "saved": True,
@@ -293,6 +337,15 @@ def get_alert_status_for_rtu(rtu_id: str) -> dict:
         "note": str(active.get("Note", "") or ""),
         "linked": bool(active.get("LinkedIncidentID")),
     }
+    if not result["linked"] and open_job:
+        result.update({
+            "linked": True,
+            "incident_id": open_job["IncidentID"],
+            "incident_due_date": str(open_job.get("DueDate", "") or ""),
+            "incident_status": str(open_job.get("Status", "") or ""),
+            "linked_at": str(open_job.get("ReportedAt", "") or ""),
+        })
+        return result
     if result["linked"]:
         result["incident_id"] = active["LinkedIncidentID"]
         # อ่านกำหนดเสร็จจาก Incidents (Incident.DueDate = MAX ของ Job ในกลุ่ม) — อ่านไม่ได้ก็ไม่ให้

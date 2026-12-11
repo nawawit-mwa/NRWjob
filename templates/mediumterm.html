@@ -30,7 +30,7 @@
   /* สาขามีตัวเลือกเยอะกว่าภาคมาก — ให้ box ขยายเต็มพื้นที่ที่เหลือด้านขวาของแถวแทนที่จะจำกัดความกว้างตายตัว */
   .mt-field-grow { flex:1 1 320px; min-width:260px; }
 
-  /* ตัวกรอง ภาค/สาขา/Remark แบบปุ่มเลือก (แทน <select> เดิม) */
+  /* ตัวกรอง ภาค/สาขา แบบปุ่มเลือก (แทน <select> เดิม) */
   .mt-btn-group { display:flex; flex-wrap:wrap; gap:6px; max-width:420px; }
   /* เดิมมี max-height + overflow-y:auto (จะมี scroll bar ถ้าล้น) — เอาออกตามที่ขอยืนยันว่าต้องไม่มี scroll
      bar เลย ให้กล่องขยายสูงตามจำนวนสาขาจริงแทน (ยังคงกรอบ/ขอบไว้เหมือนเดิมเพื่อความสวยงาม) */
@@ -61,8 +61,6 @@
   .mt-pill-red { background:#fbe9e4; color:var(--danger); }
   .mt-pill-gray { background:#eef2f6; color:var(--ink-soft); }
 
-  .mt-remark-cell { font-size:0.78rem; color:var(--ink-soft); max-width:220px; white-space:normal; }
-  .mt-remark-cell b { color:var(--ink); }
 
   .mt-popup-overlay { display:none; position:fixed; inset:0; background:rgba(10,25,40,0.55);
     align-items:center; justify-content:center; z-index:100; padding:20px; }
@@ -93,11 +91,6 @@
   .mt-chart-grid canvas { max-height:220px; }
   @media (max-width:640px) { .mt-chart-grid { grid-template-columns:1fr; } }
 
-  .mt-remark-form { display:flex; gap:8px; flex-wrap:wrap; align-items:flex-start; margin-top:6px; }
-  .mt-remark-form select, .mt-remark-form input[type="text"], .mt-remark-form input[type="date"] {
-    padding:7px 10px; border:1px solid var(--line); border-radius:6px; font-family:var(--font-ui);
-    font-size:0.82rem; }
-  .mt-remark-form input[type="text"] { flex:1; min-width:160px; }
   .mt-openjob { border-top:1px solid var(--line); padding-top:14px; margin-top:4px; }
   .mt-openjob .btn-primary { width:auto; padding:8px 16px; white-space:nowrap; }
   .mt-openjob-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
@@ -112,10 +105,6 @@
   .mt-openjob-msg { font-size:0.82rem; margin-top:8px; }
   .mt-openjob-msg.ok { color:var(--mwa-green); font-weight:600; }
   .mt-openjob-msg.err { color:var(--danger); }
-  .mt-remark-history { margin-top:14px; border-top:1px solid var(--line); padding-top:10px; }
-  .mt-remark-item { font-size:0.8rem; padding:6px 0; border-bottom:1px dashed var(--line); }
-  .mt-remark-item:last-child { border-bottom:none; }
-  .mt-remark-item .meta { color:var(--ink-soft); font-size:0.72rem; }
 
   /* แผงตั้งค่า Baseline — ย้ายไปเป็นหน้าแยกต่างหากแล้ว (/mediumterm/baseline ดู
      templates/mediumterm_baseline.html) ตามที่ผู้ใช้ขอ (2026-09 รอบ 4) ให้ขึ้นเป็นเมนูข้างใต้ "ติดตาม MNF
@@ -196,16 +185,6 @@
       </div>
     </div>
     <div class="mt-toolbar-row">
-      <div class="mt-field">
-        <label>Remark</label>
-        <div class="mt-btn-group" id="mtFilterRemarkBtns">
-          <button type="button" class="mt-filter-btn active" data-value="">ทั้งหมด</button>
-          <button type="button" class="mt-filter-btn" data-value="__none__">ยังไม่มี remark</button>
-          {% for r in reason_categories %}
-          <button type="button" class="mt-filter-btn" data-value="{{ r }}">{{ r }}</button>
-          {% endfor %}
-        </div>
-      </div>
       <div class="mt-field mt-checkbox-row">
         <label><input type="checkbox" id="mtHideNearZeroMnf" checked> ซ่อน DM ที่ MNF ผิดปกติ (baseline หรือปัจจุบัน ต่ำกว่า 5 หรือเกิน 490)</label>
         <label><input type="checkbox" id="mtShowOnlyNearZeroMnf"> แสดงเฉพาะ DM ที่ MNF ผิดปกติ (baseline หรือปัจจุบัน ต่ำกว่า 5 หรือเกิน 490)</label>
@@ -229,11 +208,10 @@
             <th data-key="current_avg_daily_total" class="mt-num">ปริมาณน้ำเข้า ปัจจุบัน</th>
             <th data-key="inflow_delta_pct" class="mt-num">ปริมาณน้ำเข้า Δ%</th>
             <th data-key="inflow_delta_abs" class="mt-num">ปริมาณน้ำเข้า Δ (m³/วัน)</th>
-            <th data-key="remark_text">หมายเหตุ</th>
           </tr>
         </thead>
         <tbody id="mtTableBody">
-          <tr><td colspan="11" class="empty-state">กำลังโหลดข้อมูล…</td></tr>
+          <tr><td colspan="10" class="empty-state">กำลังโหลดข้อมูล…</td></tr>
         </tbody>
       </table>
     </div>
@@ -271,7 +249,7 @@
       </div>
     </div>
 
-    {# ปุ่ม "เปิดงาน" แทนฟอร์ม "บันทึกเหตุผล (remark)" เดิม (ผู้ใช้ขอ 2026-12-11) — ทุกคนที่ login กดได้ #}
+    {# ปุ่ม "เปิดงาน" แทนฟอร์ม "บันทึกเหตุผล (remark)" เดิม (ผู้ใช้ขอ 2026-12-11) — ทุกคนที่ login กดได้; การแสดง/บันทึก remark เอาออกทุกหน้าแล้ว #}
     <div class="mt-openjob">
       {% if user %}
       <div class="mt-openjob-head">
@@ -305,7 +283,6 @@
       {% endif %}
     </div>
 
-    <div class="mt-remark-history" id="mtRemarkHistory"></div>
 
     <div class="mt-popup-nav">
       <button type="button" class="mt-popup-nav-btn" id="mtPopupPrevBtn">‹ ก่อนหน้า</button>
@@ -322,10 +299,7 @@
   const SUMMARY_CSV_URL = "{{ url_for('static', filename='data/' + (summary_csv_filename | default('mediumterm_dma_summary.csv'))) }}";
   const ENVELOPE_CSV_URL = "{{ url_for('static', filename='data/' + (envelope_csv_filename | default('mediumterm_hourly_envelope.csv'))) }}";
   const BRANCH_MAP_URL = "{{ url_for('mediumterm_rtu_branch_map') }}";
-  const REMARKS_LATEST_URL = "{{ url_for('mediumterm_remarks_latest') }}";
-  const REMARKS_FOR_RTU_URL = "{{ url_for('mediumterm_remarks_for_rtu', rtu_id='__ID__') }}";
-  const SAVE_REMARK_URL = "{{ url_for('mediumterm_save_remark') }}";
-  const OPEN_JOB_URL = "{{ url_for('mediumterm_open_job') }}";
+  const OPEN_JOB_URL = "{{ url_for('rtu_open_job') }}";
   const OPEN_JOB_SOURCE = {{ ('60 วัน' if active_page == 'mediumterm_60d' else 'เทียบ ก.ย.')|tojson }};
   // ไฟล์ static ธรรมดา (เหมือน SUMMARY_CSV_URL) ไม่ใช่ route — เขียน/คัดลอกโดย fetch_baseline_data.py
   // (เขียนใน output/) + compute_weekly_trend.py (คัดลอกไป static/data/ พร้อมไฟล์ mediumterm_*.csv อื่นๆ
@@ -345,16 +319,15 @@
     return `${h}:${m}`;
   });
 
-  let rows = [];              // แถวตารางหลัก (รวม branch map + remark ล่าสุดแล้ว)
+  let rows = [];              // แถวตารางหลัก (รวม branch map แล้ว)
   let filteredRows = [];      // แถวหลังกรอง/เรียงล่าสุดที่ตารางแสดงอยู่จริง — ใช้เดินหน้า/ถอยหลังใน popup
   let currentPopupDma = null; // dma_code ของ popup ที่เปิดอยู่ตอนนี้ (null = ปิดอยู่)
   let envelopeByDma = {};     // { dma_code: {flowCurrent[], flowBaselineMin[], flowBaselineMax[], pressure...[]} }
   let sortKey = "mnf_delta_pct";
   let sortDir = "desc";
   let chartF = null, chartP = null;
-  // ตัวกรองแบบปุ่ม: group/branch = ภาค/สาขา, remark = "" (ทั้งหมด) / "__none__" (ยังไม่มี remark) /
-  // ชื่อหมวดเหตุผล — เก็บแยกจาก checkbox ซ่อนข้อมูล 0 เพราะอ่านค่าจาก checkbox ตรงๆ ตอน render แทน
-  let activeFilters = { group: "", branch: "", remark: "" };
+  // ตัวกรองแบบปุ่ม: group/branch = ภาค/สาขา — เก็บแยกจาก checkbox ซ่อนข้อมูล 0 เพราะอ่านค่าจาก checkbox ตรงๆ ตอน render แทน
+  let activeFilters = { group: "", branch: "" };
 
   // MNF ผิดปกติ = ต่ำกว่า 5 (มักหมายถึงมิเตอร์เสีย/ไม่มีข้อมูลจริง มากกว่า flow จริงที่ต่ำขนาดนั้น) หรือเกิน
   // 490 (ค่าผิดปกติสูงเกินจริง มักมาจากมิเตอร์/สัญญาณ error เช่นกัน ไม่ใช่ MNF จริงที่สูงขนาดนั้น) — ดู MNF
@@ -503,9 +476,8 @@
       parseCsv(SUMMARY_CSV_URL),
       parseCsv(ENVELOPE_CSV_URL),
       fetchJsonSafe(BRANCH_MAP_URL, {}),
-      fetchJsonSafe(REMARKS_LATEST_URL, {}),
       fetchJsonSafe(BASELINE_META_URL, {}),
-    ]).then(([summary, envelopeRows, branchMapRaw, remarksLatest, baselineMeta]) => {
+    ]).then(([summary, envelopeRows, branchMapRaw, baselineMeta]) => {
       envelopeByDma = envelopeFromCsv(envelopeRows);
 
       // "_debug" เป็นคีย์สำรองที่ /mediumterm/rtu-branch-map แนบมาเฉพาะตอนจับคู่ RTUID ไม่ได้เลยสักแถว
@@ -534,16 +506,11 @@
 
       rows = summary.filter(r => r.dma_code).map(r => {
         const b = branchMap[r.dma_code] || {};
-        const remark = remarksLatest[r.dma_code];
         return {
           ...r,
           branch_id: b.BranchID || "",
           branch_name: b.BranchName || "",
           branch_group_id: b.BranchGroupID || "",
-          remark_text: remark
-            ? `${remark.ReasonCategory}${remark.Detail ? " — " + remark.Detail : ""}${remark.EventDate ? " (" + remark.EventDate + ")" : ""}`
-            : "",
-          remark_obj: remark || null,
         };
       });
 
@@ -589,7 +556,7 @@
       renderTable();
     }).catch(err => {
       document.getElementById("mtTableBody").innerHTML =
-        `<tr><td colspan="11" class="empty-state">โหลดข้อมูลไม่สำเร็จ: ${err}</td></tr>`;
+        `<tr><td colspan="10" class="empty-state">โหลดข้อมูลไม่สำเร็จ: ${err}</td></tr>`;
       console.error(err);
     });
   }
@@ -600,14 +567,12 @@
     // ช่องค้นหา DM แบบกรอกเอง — เทียบแบบไม่สนตัวพิมพ์เล็ก/ใหญ่ กับรหัส DM (ไม่ต้องพิมพ์ให้ตรงเป๊ะทั้งหมด
     // พิมพ์บางส่วนก็กรองได้ เช่น "14-11" จะเจอ DM-14-11-18-01)
     const searchTerm = document.getElementById("mtSearchDma").value.trim().toLowerCase();
-    const { group, branch, remark } = activeFilters;
+    const { group, branch } = activeFilters;
 
     let filtered = rows.filter(r => {
       if (searchTerm && !String(r.dma_code || "").toLowerCase().includes(searchTerm)) return false;
       if (group && r.branch_group_id !== group) return false;
       if (branch && r.branch_id !== branch) return false;
-      if (remark === "__none__" && r.remark_obj) return false;
-      if (remark && remark !== "__none__" && (!r.remark_obj || r.remark_obj.ReasonCategory !== remark)) return false;
 
       // MNF baseline หรือปัจจุบัน ผิดปกติ (ต่ำกว่า 5 หรือเกิน 490) มักหมายถึงมิเตอร์เสีย/ไม่มีข้อมูลจริง —
       // ซ่อนไว้เป็นค่าเริ่มต้นกันรก หรือกลับกันจะกรองมาดูเฉพาะแถวนี้ก็ได้ (สอง checkbox สลับกันใช้ ไม่เปิด
@@ -637,7 +602,7 @@
 
     const tbody = document.getElementById("mtTableBody");
     if (!filtered.length) {
-      tbody.innerHTML = `<tr><td colspan="11" class="empty-state">ไม่มี DM ตรงตัวกรอง</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="10" class="empty-state">ไม่มี DM ตรงตัวกรอง</td></tr>`;
       return;
     }
     tbody.innerHTML = filtered.map(r => `
@@ -652,7 +617,6 @@
         <td class="mt-num">${fmtMag(r.current_avg_daily_total, 1)}</td>
         <td class="mt-num"><span class="mt-pill ${COLOR_LABEL[r.inflow_color] || 'mt-pill-gray'}">${fmtPct(r.inflow_delta_pct)}</span></td>
         <td class="mt-num">${fmtNum(r.inflow_delta_abs, 1)}</td>
-        <td class="mt-remark-cell">${r.remark_text || "—"}</td>
       </tr>
     `).join("");
 
@@ -673,7 +637,7 @@
     });
   });
 
-  // ---- ตัวกรองแบบปุ่ม (ภาค/สาขา/Remark) ----
+  // ---- ตัวกรองแบบปุ่ม (ภาค/สาขา) ----
   function setupBtnGroup(containerId, onSelect) {
     const container = document.getElementById(containerId);
     container.querySelectorAll(".mt-filter-btn").forEach(btn => {
@@ -703,7 +667,6 @@
     renderTable();
   });
   setupBtnGroup("mtFilterBranchBtns", (value) => { activeFilters.branch = value; renderTable(); });
-  setupBtnGroup("mtFilterRemarkBtns", (value) => { activeFilters.remark = value; renderTable(); });
 
   // checkbox ซ่อน MNF≈0 กับ checkbox "แสดงเฉพาะ MNF≈0" เป็นตรรกะตรงข้ามกัน เปิดพร้อมกันแล้วจะขัดกันเอง
   // (ซ่อนแล้วก็แสดงเฉพาะ = ไม่เหลือแถวไหนเลย) — สลับกันใช้แทน: เปิดฝั่งหนึ่งจะปิดอีกฝั่งให้อัตโนมัติ
@@ -722,7 +685,7 @@
   // ช่องค้นหา DM — กรองตารางทันทีขณะพิมพ์ (ไม่ต้องกดปุ่ม/enter)
   document.getElementById("mtSearchDma").addEventListener("input", () => renderTable());
 
-  // ---- Popup กราฟ + remark ----
+  // ---- Popup กราฟ ----
   // แถบเทา (min-max เดือน baseline) + เส้นทึบ (ค่าเฉลี่ย 7 วันล่าสุด) ตามรูปแบบ hourlyChart/pressureChart
   // ของ monitoring.html เดิม: dataset "max" ใช้ fill:'+1' ไล่สีลงมาถึง dataset "min" ที่ตามมา (สร้างแถบ)
   // baseline แสดงเป็นแถบสีเทาอ่อน รอบเส้นค่าเฉลี่ยของ baseline (เฉลี่ยจาก min/max ต่อ interval เพราะ
@@ -773,21 +736,6 @@
     });
   }
 
-  function loadRemarkHistory(rtuId) {
-    fetch(REMARKS_FOR_RTU_URL.replace("__ID__", encodeURIComponent(rtuId)))
-      .then(r => r.json())
-      .then(list => {
-        const el = document.getElementById("mtRemarkHistory");
-        if (!list.length) { el.innerHTML = `<p class="mt-popup-sub">ยังไม่เคยมีการบันทึก remark</p>`; return; }
-        el.innerHTML = list.map(r => `
-          <div class="mt-remark-item">
-            <b>${r.ReasonCategory}</b>${r.Detail ? " — " + r.Detail : ""}
-            <div class="meta">วันที่เหตุการณ์ ${r.EventDate || "—"} • บันทึกโดย ${r.RecordedBy} เมื่อ ${r.RecordedAt}</div>
-          </div>
-        `).join("");
-      });
-  }
-
   function openPopup(dmaCode) {
     currentPopupDma = dmaCode;
     const row = rows.find(r => r.dma_code === dmaCode);
@@ -831,11 +779,6 @@
     chartF = buildEnvelopeChart("mtChartF", env, "flowCurrent", "flowBaselineMin", "flowBaselineMax", "#38bfc7", chartF, 0.20);
     chartP = buildEnvelopeChart("mtChartP", env, "pressureCurrent", "pressureBaselineMin", "pressureBaselineMax", "#e8a33d", chartP, 0.10);
 
-    const rtuIdInput = document.getElementById("mtRemarkRtuId");
-    if (rtuIdInput) rtuIdInput.value = dmaCode;
-    const eventDateInput = document.getElementById("mtRemarkEventDate");
-    if (eventDateInput) eventDateInput.value = new Date().toISOString().slice(0, 10); // default = วันนี้
-    loadRemarkHistory(dmaCode);
     resetOpenJobForm();
     updatePopupNav();
 
@@ -891,39 +834,6 @@
       document.getElementById("mtUpdateInfoOverlay").classList.remove("open");
     }
   });
-
-  const remarkForm = document.getElementById("mtRemarkForm");
-  if (remarkForm) {
-    remarkForm.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const rtuId = document.getElementById("mtRemarkRtuId").value;
-      const reason = document.getElementById("mtRemarkReason").value;
-      const eventDate = document.getElementById("mtRemarkEventDate").value;
-      const detail = document.getElementById("mtRemarkDetail").value;
-      const recordedByEl = document.getElementById("mtRemarkRecordedBy");
-      const recordedBy = recordedByEl ? recordedByEl.value : "";
-      const fd = new FormData();
-      fd.append("rtu_id", rtuId); fd.append("reason_category", reason);
-      fd.append("event_date", eventDate); fd.append("detail", detail);
-      fd.append("recorded_by", recordedBy);
-      fetch(SAVE_REMARK_URL, { method: "POST", body: fd })
-        .then(r => r.json())
-        .then(data => {
-          if (!data.success) { alert(data.error || "บันทึกไม่สำเร็จ"); return; }
-          document.getElementById("mtRemarkDetail").value = "";
-          loadRemarkHistory(rtuId);
-          // อัปเดตแถวในตารางหลักให้เห็น remark ใหม่ทันทีโดยไม่ต้องโหลดหน้าใหม่
-          const row = rows.find(r => r.dma_code === rtuId);
-          if (row) {
-            row.remark_obj = data.remark;
-            row.remark_text = `${data.remark.ReasonCategory}${data.remark.Detail ? " — " + data.remark.Detail : ""}` +
-              (data.remark.EventDate ? ` (${data.remark.EventDate})` : "");
-            renderTable();
-          }
-        })
-        .catch(() => alert("เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง"));
-    });
-  }
 
   // ---- ปุ่ม "เปิดงาน" ใน popup ----
   function resetOpenJobForm() {
