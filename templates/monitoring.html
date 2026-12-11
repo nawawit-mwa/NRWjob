@@ -406,12 +406,11 @@
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             <textarea id="dOpenJobDesc" rows="2" placeholder="รายละเอียด (ถ้าไม่กรอก ระบบใส่ชื่อ RTU ให้)"
                       style="flex:1;min-width:220px;font-family:inherit;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text);font-size:12.5px;"></textarea>
-            <select id="dOpenJobSeverity" title="ความรุนแรง"
-                    style="font-family:inherit;padding:7px 8px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text);font-size:12.5px;">
-              <option value="สูง">สูง</option>
-              <option value="กลาง" selected>กลาง</option>
-              <option value="ต่ำ">ต่ำ</option>
-            </select>
+            <label style="display:flex;flex-direction:column;gap:2px;font-size:11.5px;color:var(--text-dim);">
+              วันที่คาดว่าจะเสร็จ *
+              <input type="date" id="dOpenJobDue" required
+                     style="font-family:inherit;padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text);font-size:12.5px;">
+            </label>
             <button type="button" id="dOpenJobSubmit" class="theme-toggle" style="cursor:pointer;font-weight:600;">ยืนยันเปิดงาน</button>
           </div>
           {% else %}
@@ -572,6 +571,8 @@ function resetDailyOpenJobForm(){
   msg.style.color = ''; msg.innerHTML = '';
   const desc = document.getElementById('dOpenJobDesc');
   if(desc) desc.value = '';
+  const due = document.getElementById('dOpenJobDue');
+  if(due){ due.value = ''; due.min = new Date(Date.now() + 7*3600*1000).toISOString().slice(0, 10); }   // วันนี้ตามเวลาไทย
   const btn = document.getElementById('dOpenJobSubmit');
   if(btn){ btn.disabled = false; btn.textContent = 'ยืนยันเปิดงาน'; }
   document.querySelectorAll('#dOpenJobTypes input').forEach((cb, i) => { cb.checked = i === 0; });
@@ -584,6 +585,7 @@ function sendDailyOpenJob(force){
   const ids = Array.from(document.querySelectorAll('#dOpenJobTypes input:checked')).map(cb => cb.value);
   if(!rtuId) return;
   if(!ids.length){ msg.style.color = 'var(--red)'; msg.textContent = 'กรุณาเลือกงานอย่างน้อย 1 งาน'; return; }
+  if(!document.getElementById('dOpenJobDue').value){ msg.style.color = 'var(--red)'; msg.textContent = 'กรุณาระบุวันที่คาดว่าจะเสร็จ'; return; }
   btn.disabled = true; btn.textContent = 'กำลังเปิดงาน...';
   msg.style.color = ''; msg.textContent = '';
   fetch(OPEN_JOB_URL, {
@@ -592,7 +594,7 @@ function sendDailyOpenJob(force){
     body: JSON.stringify({
       dma_code: rtuId, job_type_ids: ids, source_page: 'รายวัน', case: currentModalCase,
       description: document.getElementById('dOpenJobDesc').value,
-      severity: document.getElementById('dOpenJobSeverity').value,
+      due_date: document.getElementById('dOpenJobDue').value,
       force: force ? '1' : '',
     }),
   })

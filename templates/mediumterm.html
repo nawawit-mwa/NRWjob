@@ -266,11 +266,11 @@
         </div>
         <div class="mt-openjob-row">
           <textarea id="mtOpenJobDesc" rows="2" placeholder="รายละเอียด (ถ้าไม่กรอก ระบบใส่ชื่อ DMA ให้)"></textarea>
-          <select id="mtOpenJobSeverity" title="ความรุนแรง">
-            <option value="สูง">สูง</option>
-            <option value="กลาง" selected>กลาง</option>
-            <option value="ต่ำ">ต่ำ</option>
-          </select>
+          <label style="display:flex;flex-direction:column;gap:2px;font-size:0.78rem;color:var(--ink-soft);">
+            วันที่คาดว่าจะเสร็จ *
+            <input type="date" id="mtOpenJobDue" required
+                   style="font-family:inherit;font-size:0.85rem;padding:6px 8px;border:1px solid var(--line);border-radius:8px;">
+          </label>
           <button type="button" class="btn-primary btn-sm" id="mtOpenJobSubmit">ยืนยันเปิดงาน</button>
         </div>
         {% else %}
@@ -836,6 +836,10 @@
   });
 
   // ---- ปุ่ม "เปิดงาน" ใน popup ----
+  function bkkTodayIso() {   // วันนี้ตามเวลาไทย (yyyy-mm-dd) ใช้เป็นค่าต่ำสุดของช่องวันที่
+    return new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+  }
+
   function resetOpenJobForm() {
     const form = document.getElementById("mtOpenJobForm");
     if (!form) return;
@@ -844,6 +848,8 @@
     msg.className = "mt-openjob-msg"; msg.innerHTML = "";
     const desc = document.getElementById("mtOpenJobDesc");
     if (desc) desc.value = "";
+    const due = document.getElementById("mtOpenJobDue");
+    if (due) { due.value = ""; due.min = bkkTodayIso(); }
     const btn = document.getElementById("mtOpenJobSubmit");
     if (btn) { btn.disabled = false; btn.textContent = "ยืนยันเปิดงาน"; }
     document.querySelectorAll("#mtOpenJobTypes input").forEach((cb, i) => { cb.checked = i === 0; });
@@ -856,6 +862,7 @@
     const ids = Array.from(document.querySelectorAll("#mtOpenJobTypes input:checked")).map(cb => cb.value);
     if (!dmaCode) return;
     if (!ids.length) { msg.className = "mt-openjob-msg err"; msg.textContent = "กรุณาเลือกงานอย่างน้อย 1 งาน"; return; }
+    if (!document.getElementById("mtOpenJobDue").value) { msg.className = "mt-openjob-msg err"; msg.textContent = "กรุณาระบุวันที่คาดว่าจะเสร็จ"; return; }
     btn.disabled = true; btn.textContent = "กำลังเปิดงาน...";
     msg.className = "mt-openjob-msg"; msg.textContent = "";
     fetch(OPEN_JOB_URL, {
@@ -864,7 +871,7 @@
       body: JSON.stringify({
         dma_code: dmaCode, job_type_ids: ids, source_page: OPEN_JOB_SOURCE,
         description: document.getElementById("mtOpenJobDesc").value,
-        severity: document.getElementById("mtOpenJobSeverity").value,
+        due_date: document.getElementById("mtOpenJobDue").value,
         force: force ? "1" : "",
       }),
     })

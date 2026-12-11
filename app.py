@@ -16,6 +16,7 @@ import alert_service
 import auth_service
 import dashboard_service
 import incident_service
+import datetime as _dt
 import job_service
 import org_service
 import remark_service
@@ -294,9 +295,12 @@ def rtu_open_job():
         job_type_ids = [job_type_ids]
     job_type_ids = list(dict.fromkeys(str(j).strip() for j in job_type_ids if str(j).strip()))
     description = str(data.get("description", "")).strip()
-    severity = str(data.get("severity", "กลาง")).strip()
+    # ไม่ใส่ระดับความรุนแรงจากปุ่มนี้แล้ว (ผู้ใช้สั่ง 2026-12-11) — รับค่าได้ถ้ามีส่งมา ไม่มีก็เว้นว่าง
+    severity = str(data.get("severity", "")).strip()
     if severity not in ("สูง", "กลาง", "ต่ำ"):
-        severity = "กลาง"
+        severity = ""
+    # วันที่คาดว่าจะเสร็จ (บังคับ) -> ตั้งเป็น DueDate ของทุกงานที่เปิด; DueDate ของงานสั่งการคำนวณตามเอง
+    due_date = str(data.get("due_date", "")).strip()[:10]
     force = str(data.get("force", "")) in ("1", "true", "True")
     source_page = str(data.get("source_page", "")).strip()
     case_label = str(data.get("case", "")).strip()[:20]
@@ -305,6 +309,15 @@ def rtu_open_job():
         return jsonify(success=False, error="ไม่ระบุ DMA"), 400
     if not job_type_ids:
         return jsonify(success=False, error="กรุณาเลือกงานอย่างน้อย 1 งาน"), 400
+    if not due_date:
+        return jsonify(success=False, error="กรุณาระบุวันที่คาดว่าจะเสร็จ"), 400
+    try:
+        _dt.date.fromisoformat(due_date)
+    except ValueError:
+        return jsonify(success=False, error="รูปแบบวันที่คาดว่าจะเสร็จไม่ถูกต้อง"), 400
+    bkk_today = (_dt.datetime.utcnow() + _dt.timedelta(hours=7)).date().isoformat()
+    if due_date < bkk_today:
+        return jsonify(success=False, error="วันที่คาดว่าจะเสร็จต้องไม่เป็นวันที่ผ่านมาแล้ว"), 400
 
     try:
         rtu = _find_rtu_for_dma(dma_code)
@@ -351,6 +364,8 @@ def rtu_open_job():
         )
         job_ids = incident_service.convert_incident_to_jobs(
             incident_id, job_type_ids, user, check_role=False)
+        for job_id in job_ids:
+            job_service.set_due_date(job_id, due_date, user, check_role=False)
         try:
             alert_service.link_active_alert_to_incident(rtu_id, incident_id)
         except Exception as e:  # ผูก ALT ไม่ได้ไม่ควรทำให้การเปิด job ที่สำเร็จแล้วกลายเป็น error
