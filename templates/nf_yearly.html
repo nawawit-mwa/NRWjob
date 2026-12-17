@@ -32,7 +32,20 @@
   .nf-checks label { display:flex; align-items:center; gap:6px; font-size:0.8rem; color:var(--ink-soft); cursor:pointer; }
   .nf-meta { font-size:0.78rem; color:var(--ink-soft); padding-top:4px; }
 
-  table.nf-table th { cursor:pointer; user-select:none; white-space:normal; }
+  table.nf-table { width:100%; }
+  table.nf-table th, table.nf-table td { padding:8px 10px; }
+  table.nf-table th { cursor:pointer; user-select:none; white-space:normal; vertical-align:bottom; line-height:1.3; }
+  table.nf-table th { text-transform:none; letter-spacing:0; }
+  /* # / RTU / DMA หดตามเนื้อหา, หมายเหตุรับส่วนที่เหลือและตัดบรรทัดได้ — ตารางพอดีความกว้าง ไม่ต้องเลื่อนซ้ายขวา */
+  table.nf-table { table-layout:fixed; }
+  table.nf-table th:nth-child(1) { width:44px; }
+  table.nf-table th:nth-child(2) { width:150px; }
+  table.nf-table th:nth-child(3) { width:110px; }
+  table.nf-table th.nf-notes-h { width:18%; }
+  table.nf-table td:not(.nf-num) { overflow:hidden; text-overflow:ellipsis; }
+  table.nf-table td.nf-num { padding-left:4px; }
+  table.nf-table td.nf-notes { white-space:normal; }
+  table.nf-table td.nf-notes .nf-pill { white-space:normal; }
   table.nf-table th.sorted::after { content:" " attr(data-arrow); }
   table.nf-table td.nf-num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
   table.nf-table tbody tr { cursor:pointer; }
@@ -95,7 +108,7 @@
   <div class="section-title">📊 สถิติ NF รายปีงบ ราย RTU</div>
   <p class="nf-sub" style="margin-bottom:18px;">
     NF = ค่าเฉลี่ย Flow ในหน้าต่าง 1 ชม. ที่ต่ำสุดของคืน (22:00–06:00) จาก WLMA · ค่ารายปีงบ = median ของค่าเฉลี่ยราย 3 วัน
-    · เรียงตามส่วนต่างปีงบล่าสุดเทียบปีก่อน มากไปน้อย
+    · เรียงตามส่วนต่าง NF ปัจจุบัน − NF รายปีงบที่ต่ำสุดใน 3 ปี มากไปน้อย
     <br>ไฟล์ข้อมูล: <span id="nfSourceLabel">–</span>
     · NF ปัจจุบัน = MNF รายวันของระบบติดตาม MNF/RTU รายวัน (เก็บ 30 วันล่าสุด) เฉลี่ยรายเดือน: <span id="nfCurrentRangeLabel">–</span>
   </p>
@@ -110,10 +123,6 @@
         <label class="nf-lbl">ภาค</label>
         <div class="nf-btn-group" id="nfGroupBtns"></div>
       </div>
-      <div class="nf-field">
-        <label class="nf-lbl" for="nfContract">สัญญามาตร</label>
-        <select id="nfContract"><option value="">ทั้งหมด</option></select>
-      </div>
     </div>
     <div class="nf-toolbar-row">
       <div class="nf-field nf-field-grow">
@@ -123,9 +132,9 @@
     </div>
     <div class="nf-toolbar-row">
       <div class="nf-checks">
-        <label><input type="checkbox" id="nfHideNoData" checked> ซ่อนตู้ที่ไม่มีค่า NF เลยทุกปีงบ</label>
-        <label><input type="checkbox" id="nfHideAbnormal" checked> ซ่อนตู้ที่ NF ผิดปกติ (2 ปีงบล่าสุด ≥ 490 m³/h — มักเป็นค่าค้างของมาตร)</label>
-        <label><input type="checkbox" id="nfHideLowData"> ซ่อนตู้ที่ 2 ปีงบล่าสุดมีหมายเหตุ "ข้อมูลน้อย" (ใช้ได้ไม่ถึง 30 ช่วง 3 วัน — ส่วนต่างไม่น่าเชื่อถือ)</label>
+        <label><input type="checkbox" id="nfHideNoData"> ซ่อนตู้ที่ไม่มีค่า NF เลยทุกปีงบ</label>
+        <label><input type="checkbox" id="nfHideAbnormal"> ซ่อนตู้ที่ NF ผิดปกติ (2 ปีงบล่าสุด หรือ MNF รายวันเดือนล่าสุด ≥ 490 m³/h — มักเป็นค่าค้างของมาตร)</label>
+        <label><input type="checkbox" id="nfHideLowData"> ซ่อนตู้ที่ 2 ปีงบล่าสุดมีหมายเหตุ "ข้อมูลน้อย" (ใช้ได้ไม่ถึง 30 ช่วง 3 วัน)</label>
         {% if user %}
         <label><input type="checkbox" id="nfOnlyLinked"> แสดงเฉพาะตู้ที่มีงานสั่งการ</label>
         {% endif %}
@@ -212,8 +221,8 @@
   const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
   const F = { med: 0, min: 1, rng: 2, n3: 3, nd: 4, cut: 5, note: 6 };   // ตรงกับ YEAR_FIELDS ใน build_nf_yearly_stats.py
 
-  let years = [], rows = [], filtered = [], linkedMap = {}, monthlyByRtu = {}, currentMonths = [];
-  let sortKey = "delta", sortDir = "desc";
+  let years = [], rows = [], filtered = [], linkedMap = {}, monthlyByRtu = {}, stuckByRtu = {}, currentMonths = [];
+  let sortKey = "curDelta", sortDir = "desc";
   let filters = { group: "", branch: "" };
   let popupRtu = null, chart = null;
 
@@ -243,14 +252,17 @@
 
   // NF ปัจจุบัน: MNF รายวันของ pipeline → เฉลี่ยรายเดือนต่อ RTU (ตัดวันที่เติมค่า/ข้อมูลไม่ครบ/นอกช่วง 10–500)
   function buildMonthly(dailyRows) {
-    const acc = {}, months = new Set();
+    const acc = {}, months = new Set(), stuck = {};
     let minDate = null, maxDate = null;
     dailyRows.forEach(r => {
       if (!r.dma_code || !r.date || !isNum(r.mnf)) return;
       if (r.e_imputed === true || String(r.e_imputed).toLowerCase() === "true") return;
       if (isNum(r.interval_coverage) && r.interval_coverage < DAILY_MIN_COVERAGE) return;
-      if (r.mnf < NF_MIN_VALID || r.mnf > NF_MAX_VALID) return;
       const d = String(r.date).slice(0, 10), ym = d.slice(0, 7);
+      const k0 = String(r.dma_code).trim();
+      // ค่า ≥ 490 (ส่วนใหญ่ค้างที่ 500.0 ทุกวัน — 27 ตู้ ณ 17 ธ.ค. 69) ไม่เอาเข้าค่าเฉลี่ย แต่จำไว้ทำป้าย
+      if (r.mnf >= NF_ABNORMAL) { stuck[k0] = stuck[k0] || {}; stuck[k0][ym] = (stuck[k0][ym] || 0) + 1; months.add(ym); return; }
+      if (r.mnf < NF_MIN_VALID) return;
       months.add(ym);
       if (!minDate || d < minDate) minDate = d;
       if (!maxDate || d > maxDate) maxDate = d;
@@ -264,7 +276,7 @@
       out[k] = {};
       Object.entries(byMonth).forEach(([ym, a]) => { out[k][ym] = { avg: a.sum / a.n, n: a.n }; });
     });
-    return { byRtu: out, months: Array.from(months).sort(), minDate, maxDate };
+    return { byRtu: out, stuck, months: Array.from(months).sort(), minDate, maxDate };
   }
 
   function rowFlags(r) {
@@ -280,19 +292,22 @@
       const last = r.y[iLast][F.med], prev = iPrev >= 0 ? r.y[iPrev][F.med] : null;
       const m = monthlyByRtu[r.r] || {};
       const latestYm = currentMonths.slice().reverse().find(ym => m[ym]);
+      const cur = latestYm ? m[latestYm].avg : null;
+      let base = null;
+      r.y.forEach((v, i) => { if (isNum(v[F.med]) && (!base || v[F.med] < base.v)) base = { v: v[F.med], y: years[i] }; });
       return Object.assign({}, r, {
         b: r.b ? String(r.b).replace(/^สาขา\s*/, "") : r.b,   // แสดงชื่อสาขาไม่มีคำว่า "สาขา"
         dmaI: dmaInlet(r.d),
         last, prev,
-        delta: isNum(last) && isNum(prev) ? last - prev : null,
-        deltaPct: isNum(last) && isNum(prev) && prev > 0 ? (last - prev) / prev * 100 : null,
         lastMin: r.y[iLast][F.min],
-        lastDays: r.y[iLast][F.nd],
-        lastCut: r.y[iLast][F.cut],
-        cur: latestYm ? m[latestYm].avg : null,
-        curYm: latestYm || null,
+        cur, curYm: latestYm || null,
+        baseMin: base ? base.v : null,          // NF median ที่ต่ำสุดในบรรดาปีงบที่มีในไฟล์
+        baseYear: base ? base.y : null,
+        curDelta: isNum(cur) && base ? cur - base.v : null,
+        curDeltaPct: isNum(cur) && base && base.v > 0 ? (cur - base.v) / base.v * 100 : null,
         noData: r.y.every(v => !isNum(v[F.med])),
-        abnormal: [last, prev].some(v => isNum(v) && v >= NF_ABNORMAL),
+        curStuckDays: (stuckByRtu[r.r] || {})[currentMonths[currentMonths.length - 1]] || 0,
+        abnormal: [last, prev].some(v => isNum(v) && v >= NF_ABNORMAL) || !!((stuckByRtu[r.r] || {})[currentMonths[currentMonths.length - 1]]),
         lowData: [r.y[iLast], iPrev >= 0 ? r.y[iPrev] : null].some(v => v && String(v[F.note] || "").includes("ข้อมูลน้อย")),
         notes: rowFlags(r),
       });
@@ -307,14 +322,12 @@
       { key: "dmaI", label: "DMA" },
     ];
     years.forEach((y, i) => cols.push({ key: "y" + i, label: `NF ปีงบ ${yy(y)}`, num: true, yi: i }));
-    const L = yy(years[years.length - 1]), P = yy(years[years.length - 2]);
+    const L = yy(years[years.length - 1]);
     cols.push(
-      { key: "delta", label: `ส่วนต่าง ${L}−${P} (m³/h)`, num: true },
-      { key: "deltaPct", label: `ส่วนต่าง ${L}−${P} (%)`, num: true },
       { key: "lastMin", label: `NF ต่ำสุด ปีงบ ${L}`, num: true },
       { key: "cur", label: "NF ปัจจุบัน (เดือนล่าสุด)", num: true },
-      { key: "lastDays", label: `วันที่มี NF ปีงบ ${L}`, num: true },
-      { key: "lastCut", label: `% ค่าที่ถูกตัด ปีงบ ${L}`, num: true },
+      { key: "curDelta", label: `ปัจจุบัน − NF ต่ำสุด ${years.length} ปี (m³/h)`, num: true },
+      { key: "curDeltaPct", label: `ปัจจุบัน − NF ต่ำสุด ${years.length} ปี (%)`, num: true },
       { key: "notes", label: "หมายเหตุ", nosort: true },
     );
     return cols;
@@ -328,7 +341,7 @@
     const tr = document.getElementById("nfHeadRow");
     tr.innerHTML = columns().map(c => {
       const sorted = c.key === sortKey;
-      return `<th data-key="${c.key}" class="${c.num ? "nf-num" : ""} ${sorted ? "sorted" : ""}"
+      return `<th data-key="${c.key}" class="${c.num ? "nf-num" : ""} ${c.key === "notes" ? "nf-notes-h" : ""} ${sorted ? "sorted" : ""}"
         ${sorted ? `data-arrow="${sortDir === "desc" ? "▼" : "▲"}"` : ""}>${esc(c.label)}</th>`;
     }).join("");
     tr.querySelectorAll("th").forEach(th => th.addEventListener("click", () => {
@@ -342,7 +355,6 @@
 
   function applyFilters() {
     const q = document.getElementById("nfSearch").value.trim().toLowerCase();
-    const contract = document.getElementById("nfContract").value;
     const hideNo = document.getElementById("nfHideNoData").checked;
     const hideAb = document.getElementById("nfHideAbnormal").checked;
     const hideLow = document.getElementById("nfHideLowData").checked;
@@ -351,7 +363,6 @@
     const out = rows.filter(r =>
       (!filters.group || r.g === filters.group) &&
       (!filters.branch || r.b === filters.branch) &&
-      (!contract || r.c === contract) &&
       (!q || String(r.r).toLowerCase().includes(q) || String(r.d || "").toLowerCase().includes(q)) &&
       (!hideNo || !r.noData) &&
       (!hideAb || !r.abnormal) &&
@@ -380,7 +391,8 @@
 
   function notesCell(r) {
     let html = "";
-    if (r.abnormal) html += `<span class="nf-pill nf-pill-red">NF ≥ ${NF_ABNORMAL}</span>`;
+    if ([r.last, r.prev].some(v => isNum(v) && v >= NF_ABNORMAL)) html += `<span class="nf-pill nf-pill-red">NF รายปี ≥ ${NF_ABNORMAL}</span>`;
+    if (r.curStuckDays) html += `<span class="nf-pill nf-pill-red" title="ไม่นำมาเฉลี่ย NF ปัจจุบัน">ปัจจุบัน ≥ ${NF_ABNORMAL} ${r.curStuckDays} วัน</span>`;
     r.notes.forEach(n => {
       const cls = n.includes("ไม่มีค่า") ? "nf-pill-gray" : "nf-pill-yellow";
       html += `<span class="nf-pill ${cls}">${esc(n)}</span>`;
@@ -404,13 +416,11 @@
           <td style="white-space:nowrap;">${esc(r.r)}${linked ? ` <span class="nf-pill nf-pill-blue" title="${esc(linked)}">มีงานสั่งการ</span>` : ""}</td>
           <td style="white-space:nowrap;">${esc(r.dmaI || "—")}</td>
           ${yearCells}
-          <td class="nf-num">${deltaCell(r.delta, 1, false)}</td>
-          <td class="nf-num">${deltaCell(r.deltaPct, 1, true)}</td>
           <td class="nf-num">${fmt(r.lastMin)}</td>
           <td class="nf-num" title="${r.curYm ? monthLabel(r.curYm) : ""}">${fmt(r.cur)}</td>
-          <td class="nf-num">${isNum(r.lastDays) ? r.lastDays : "—"}</td>
-          <td class="nf-num">${fmt(r.lastCut)}</td>
-          <td>${notesCell(r)}</td>
+          <td class="nf-num" title="${r.baseYear ? `เทียบ NF ปีงบ ${yy(r.baseYear)} = ${fmt(r.baseMin)}` : ""}">${deltaCell(r.curDelta, 1, false)}</td>
+          <td class="nf-num">${deltaCell(r.curDeltaPct, 0, true)}</td>
+          <td class="nf-notes">${notesCell(r)}</td>
         </tr>`;
       }).join("");
       body.querySelectorAll("tr[data-rtu]").forEach(tr => tr.addEventListener("click", () => openPopup(tr.dataset.rtu)));
@@ -420,13 +430,12 @@
       `แสดง ${filtered.length.toLocaleString()} จาก ${rows.length.toLocaleString()} ตู้` + (hidden ? ` (ซ่อน/กรองออก ${hidden.toLocaleString()})` : "");
   }
 
-  // ---- ตัวกรองภาค/สาขา/สัญญา (สร้างจากข้อมูลในไฟล์) ----
+  // ---- ตัวกรองภาค/สาขา (สร้างจากข้อมูลในไฟล์) ----
   function buildFilters() {
     const groups = [...new Set(rows.map(r => r.g).filter(Boolean))].sort((a, b) => a.localeCompare(b, "th"));
     const branchGroup = {};
     rows.forEach(r => { if (r.b) branchGroup[r.b] = r.g; });
     const branches = Object.keys(branchGroup).sort((a, b) => (branchGroup[a] + a).localeCompare(branchGroup[b] + b, "th"));
-    const contracts = [...new Set(rows.map(r => r.c).filter(Boolean))].sort((a, b) => a.localeCompare(b, "th"));
 
     const gBox = document.getElementById("nfGroupBtns");
     gBox.innerHTML = `<button type="button" class="nf-filter-btn active" data-value="">ทั้งหมด</button>` +
@@ -434,8 +443,6 @@
     const bBox = document.getElementById("nfBranchBtns");
     bBox.innerHTML = `<button type="button" class="nf-filter-btn active" data-value="">ทั้งหมด</button>` +
       branches.map(b => `<button type="button" class="nf-filter-btn" data-value="${esc(b)}" data-group="${esc(branchGroup[b])}">${esc(b)}</button>`).join("");
-    const sel = document.getElementById("nfContract");
-    sel.innerHTML = `<option value="">ทั้งหมด</option>` + contracts.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
 
     const setActive = (box, value) => box.querySelectorAll(".nf-filter-btn").forEach(b => b.classList.toggle("active", b.dataset.value === value));
     gBox.addEventListener("click", e => {
@@ -449,7 +456,6 @@
       const btn = e.target.closest(".nf-filter-btn"); if (!btn) return;
       filters.branch = btn.dataset.value; setActive(bBox, filters.branch); render();
     });
-    sel.addEventListener("change", render);
     ["nfHideNoData", "nfHideAbnormal", "nfHideLowData", "nfOnlyLinked"].forEach(id => {
       const el = document.getElementById(id); if (el) el.addEventListener("change", render);
     });
@@ -469,10 +475,10 @@
       `${esc(r.g || "")} · ${esc(r.b || "")} · DMA ${esc(r.dmaI || "—")} · สัญญา ${esc(r.c || "—")}` +
       (linked ? ` · <a href="${TREE_URL}?incident_id=${encodeURIComponent(linked)}#tree" target="_blank" rel="noopener">มีงานสั่งการ ${esc(linked)}</a>` : "");
 
-    const L = yy(years[years.length - 1]), P = yy(years[years.length - 2]);
     const items = years.map((y, i) => [`NF ปีงบ ${yy(y)}`, fmt(r.y[i][F.med])]);
-    items.push([`ส่วนต่าง ${L}−${P}`, isNum(r.delta) ? `${fmtSigned(r.delta)} (${fmtSigned(r.deltaPct)}%)` : "—"]);
     items.push([r.curYm ? `NF ปัจจุบัน (${monthLabel(r.curYm)})` : "NF ปัจจุบัน", fmt(r.cur)]);
+    items.push([r.baseYear ? `ปัจจุบัน − ต่ำสุด ${years.length} ปี (ปีงบ ${yy(r.baseYear)})` : `ปัจจุบัน − ต่ำสุด ${years.length} ปี`,
+      isNum(r.curDelta) ? `${fmtSigned(r.curDelta)} (${fmtSigned(r.curDeltaPct)}%)` : "—"]);
     document.getElementById("nfPopupSummary").innerHTML = items.map(([l, v]) =>
       `<div class="nf-summary-item"><div class="lbl">${esc(l)}</div><div class="val">${v}</div></div>`).join("");
 
@@ -651,7 +657,7 @@
       // /alerts/linked-map = {RTUID: IncidentID}; เซสชันหมดอายุจะได้ {success:false,...} แทน -> ไม่ใช้
       linkedMap = (linked && typeof linked === "object" && linked.success !== false) ? linked : {};
       const mon = buildMonthly(daily || []);
-      monthlyByRtu = mon.byRtu; currentMonths = mon.months;
+      monthlyByRtu = mon.byRtu; stuckByRtu = mon.stuck; currentMonths = mon.months;
       document.getElementById("nfSourceLabel").textContent =
         `${stats.source_file || "–"} (สร้างเมื่อ ${stats.source_created_at || "–"})`;
       document.getElementById("nfCurrentRangeLabel").textContent = mon.minDate
