@@ -281,6 +281,7 @@
       const m = monthlyByRtu[r.r] || {};
       const latestYm = currentMonths.slice().reverse().find(ym => m[ym]);
       return Object.assign({}, r, {
+        b: r.b ? String(r.b).replace(/^สาขา\s*/, "") : r.b,   // แสดงชื่อสาขาไม่มีคำว่า "สาขา"
         dmaI: dmaInlet(r.d),
         last, prev,
         delta: isNum(last) && isNum(prev) ? last - prev : null,
