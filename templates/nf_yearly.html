@@ -222,6 +222,10 @@
   const fmt = (v, d = 1) => isNum(v) ? v.toFixed(d) : "—";
   const fmtSigned = (v, d = 1) => isNum(v) ? (v > 0 ? "+" : "") + v.toFixed(d) : "—";
   const yy = y => String(y).slice(-2);
+  // DMA: ใช้เฉพาะรายการ (I) ที่เป็นรหัส DMA xx-xx-xx (ตัด (O), กลุ่ม PBC/จบส., ค่าทดสอบ) และไม่แสดงวงเล็บ
+  const dmaInlet = s => String(s || "").split(",").map(x => x.trim())
+    .filter(x => /\(I\)$/.test(x)).map(x => x.replace(/\(I\)$/, "").trim())
+    .filter(x => /^\d{2}-\d{2}-\d{2}$/.test(x)).join(", ");
   const monthLabel = ym => { const [y, m] = ym.split("-").map(Number); return `${TH_MONTHS[m - 1]} ${String(y + 543).slice(-2)}`; };
 
   function fetchJsonSafe(url, fallback) {
@@ -277,6 +281,7 @@
       const m = monthlyByRtu[r.r] || {};
       const latestYm = currentMonths.slice().reverse().find(ym => m[ym]);
       return Object.assign({}, r, {
+        dmaI: dmaInlet(r.d),
         last, prev,
         delta: isNum(last) && isNum(prev) ? last - prev : null,
         deltaPct: isNum(last) && isNum(prev) && prev > 0 ? (last - prev) / prev * 100 : null,
@@ -298,9 +303,7 @@
     const cols = [
       { key: "rank", label: "#", num: true, nosort: true },
       { key: "r", label: "RTU" },
-      { key: "d", label: "DMA" },
-      { key: "b", label: "สาขา" },
-      { key: "c", label: "สัญญามาตร" },
+      { key: "dmaI", label: "DMA" },
     ];
     years.forEach((y, i) => cols.push({ key: "y" + i, label: `NF ปีงบ ${yy(y)}`, num: true, yi: i }));
     const L = yy(years[years.length - 1]), P = yy(years[years.length - 2]);
@@ -398,9 +401,7 @@
         return `<tr data-rtu="${esc(r.r)}">
           <td class="nf-num">${idx + 1}</td>
           <td style="white-space:nowrap;">${esc(r.r)}${linked ? ` <span class="nf-pill nf-pill-blue" title="${esc(linked)}">มีงานสั่งการ</span>` : ""}</td>
-          <td>${esc(r.d || "—")}</td>
-          <td>${esc(r.b || "—")}</td>
-          <td>${esc(r.c || "—")}</td>
+          <td style="white-space:nowrap;">${esc(r.dmaI || "—")}</td>
           ${yearCells}
           <td class="nf-num">${deltaCell(r.delta, 1, false)}</td>
           <td class="nf-num">${deltaCell(r.deltaPct, 1, true)}</td>
@@ -464,7 +465,7 @@
     document.getElementById("nfPopupTitle").textContent = r.r;
     const linked = linkedMap[r.r];
     document.getElementById("nfPopupSub").innerHTML =
-      `${esc(r.g || "")} · ${esc(r.b || "")} · DMA ${esc(r.d || "—")} · สัญญา ${esc(r.c || "—")}` +
+      `${esc(r.g || "")} · ${esc(r.b || "")} · DMA ${esc(r.dmaI || "—")} · สัญญา ${esc(r.c || "—")}` +
       (linked ? ` · <a href="${TREE_URL}?incident_id=${encodeURIComponent(linked)}#tree" target="_blank" rel="noopener">มีงานสั่งการ ${esc(linked)}</a>` : "");
 
     const L = yy(years[years.length - 1]), P = yy(years[years.length - 2]);
@@ -475,51 +476,85 @@
       `<div class="nf-summary-item"><div class="lbl">${esc(l)}</div><div class="val">${v}</div></div>`).join("");
 
     const m = monthlyByRtu[r.r] || {};
-    const months = currentMonths.filter(ym => m[ym]);
-    const labels = years.map(y => `ปีงบ ${yy(y)}`).concat(months.map(monthLabel));
-    const nY = years.length;
-    const yearData = years.map((y, i) => r.y[i][F.med]).concat(months.map(() => null));
-    const curData = years.map(() => null).concat(months.map(ym => +m[ym].avg.toFixed(1)));
-    const minData = years.map((y, i) => r.y[i][F.min]).concat(months.map(() => null));
+    const curInfo = r.curYm ? m[r.curYm] : null;          // เดือนล่าสุดที่มีข้อมูลของ RTU นี้
+    const curVal = curInfo ? +curInfo.avg.toFixed(1) : null;
+    const curLabel = r.curYm ? `NF ปัจจุบัน ${monthLabel(r.curYm)} (เฉลี่ย ${curInfo.n} วัน)` : "NF ปัจจุบัน";
+    const labels = years.map(y => `ปีงบ ${yy(y)}`);
+    const datasets = [
+      { label: "NF median รายปีงบ", data: years.map((y, i) => r.y[i][F.med]), backgroundColor: "#1f6fa8", borderRadius: 4 },
+      { label: "NF ต่ำสุดรายปีงบ", data: years.map((y, i) => r.y[i][F.min]), backgroundColor: "#9cc7e6", borderRadius: 4 },
+    ];
+    if (curVal !== null) {
+      // เส้นจริงวาดเต็มความกว้างด้วย plugin ด้านล่าง; dataset นี้มีไว้ให้ขึ้น legend และให้แกน y ครอบค่านี้
+      datasets.push({ type: "line", label: curLabel, data: years.map(() => curVal), borderColor: "#e8a33d",
+        backgroundColor: "#e8a33d", borderDash: [6, 4], borderWidth: 2, pointRadius: 0, pointHoverRadius: 0,
+        showLine: false, isCurrent: true });
+    }
+
+    // ป้ายค่า: เหนือทุกแท่ง + ปลายขวาของเส้นประ
+    const valueLabels = {
+      id: "nfValueLabels",
+      afterDatasetsDraw(c) {
+        const ctx = c.ctx, area = c.chartArea;
+        ctx.save();
+        ctx.font = "600 11px Sarabun, sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+        c.data.datasets.forEach((ds, di) => {
+          if (ds.isCurrent || !c.isDatasetVisible(di)) return;
+          c.getDatasetMeta(di).data.forEach((bar, i) => {
+            const v = ds.data[i];
+            if (v === null || v === undefined) return;
+            ctx.fillStyle = "#13324d";
+            ctx.fillText(Number(v).toFixed(1), bar.x, bar.y - 3);
+          });
+        });
+        const di = c.data.datasets.findIndex(d => d.isCurrent);
+        if (di >= 0 && c.isDatasetVisible(di)) {
+          const v = c.data.datasets[di].data[0];
+          const y = c.scales.y.getPixelForValue(v);
+          ctx.strokeStyle = "#e8a33d"; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+          ctx.beginPath(); ctx.moveTo(area.left, y); ctx.lineTo(area.right, y); ctx.stroke();
+          ctx.setLineDash([]);
+          const txt = `${monthLabel(r.curYm)}: ${v.toFixed(1)}`;
+          ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+          const w = ctx.measureText(txt).width;
+          ctx.fillStyle = "rgba(255,255,255,0.85)";
+          ctx.fillRect(area.right - w - 8, y - 18, w + 8, 15);
+          ctx.fillStyle = "#b8741a";
+          ctx.fillText(txt, area.right - 4, y - 4);
+        }
+        ctx.restore();
+      },
+    };
 
     if (chart) chart.destroy();
     chart = new Chart(document.getElementById("nfChart"), {
       type: "bar",
-      data: {
-        labels,
-        datasets: [
-          { label: "NF median รายปีงบ", data: yearData, backgroundColor: "#1f6fa8", borderRadius: 4, skipNull: true },
-          { label: "NF ต่ำสุดรายปีงบ", data: minData, backgroundColor: "#9cc7e6", borderRadius: 4, skipNull: true },
-          { label: "NF ปัจจุบัน (เฉลี่ยรายเดือน)", data: curData, backgroundColor: "#e8a33d", borderRadius: 4, skipNull: true },
-        ],
-      },
+      data: { labels, datasets },
+      plugins: [valueLabels],
       options: {
         responsive: true, maintainAspectRatio: false,
         plugins: {
-          legend: { labels: { boxWidth: 10, font: { size: 11 } } },
+          legend: { labels: { boxWidth: 14, font: { size: 11 } } },
           tooltip: {
+            filter: item => !item.dataset.isCurrent,
             callbacks: {
               label: ctx => ctx.raw === null ? null : `${ctx.dataset.label}: ${Number(ctx.raw).toFixed(1)} m³/h`,
               afterBody: items2 => {
-                const i = items2[0].dataIndex;
-                if (i < nY) {
-                  const v = r.y[i];
-                  return [`ช่วงต่ำสุด: ${v[F.rng] || "—"}`, `วันที่มี NF: ${v[F.nd] ?? "—"} · ตัดค่า ${fmt(v[F.cut])}%`];
-                }
-                const ym = months[i - nY];
-                return [`จำนวนวันที่ใช้เฉลี่ย: ${m[ym].n} วัน`];
+                const v = r.y[items2[0].dataIndex];
+                return [`ช่วงต่ำสุด: ${v[F.rng] || "—"}`, `วันที่มี NF: ${v[F.nd] ?? "—"} · ตัดค่า ${fmt(v[F.cut])}%`];
               },
             },
           },
         },
         scales: {
           x: { ticks: { font: { size: 11 } } },
-          y: { beginAtZero: true, title: { display: true, text: "m³/h", font: { size: 10 } }, ticks: { font: { size: 10 } } },
+          y: { beginAtZero: true, grace: "12%", title: { display: true, text: "m³/h", font: { size: 10 } }, ticks: { font: { size: 10 } } },
         },
       },
     });
-    document.getElementById("nfChartNote").textContent = months.length
-      ? `แท่งส้ม = MNF รายวันของระบบติดตาม MNF/RTU รายวัน เฉลี่ยรายเดือน (เดือนแรก/ล่าสุดอาจมีไม่ครบเดือน — ดูจำนวนวันใน tooltip) คนละวิธีคำนวณกับค่ารายปีงบ เทียบระดับได้ใกล้เคียงแต่ไม่ตรงทุกตู้`
+    document.getElementById("nfChartNote").textContent = curVal !== null
+      ? `เส้นประส้ม = MNF รายวันของระบบติดตาม MNF/RTU รายวัน เฉลี่ยเดือน ${monthLabel(r.curYm)} (${curInfo.n} วัน) — คนละวิธีคำนวณกับค่ารายปีงบ เทียบระดับได้ใกล้เคียงแต่ไม่ตรงทุกตู้`
       : "ยังไม่มี MNF รายวันของ RTU นี้ในระบบติดตาม MNF/RTU รายวัน (30 วันล่าสุด)";
 
     document.getElementById("nfYearTable").innerHTML =
