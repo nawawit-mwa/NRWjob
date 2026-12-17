@@ -25,6 +25,8 @@
              class="side-nav-item {{ 'active' if active_page == 'mediumterm_60d' }}">ติดตาม MNF ช่วง 60 วัน</a>
           <a href="{{ url_for('mediumterm_trend') }}"
              class="side-nav-item {{ 'active' if active_page == 'mediumterm' }}">ติดตาม MNF เทียบ ก.ย. 69</a>
+          <a href="{{ url_for('nf_yearly') }}"
+             class="side-nav-item {{ 'active' if active_page == 'nf_yearly' }}">สถิติ NF รายปีงบ</a>
         </div>
         <div class="side-nav-group">
           <div class="side-nav-label">Job Management</div>
@@ -65,6 +67,8 @@
              class="side-nav-item {{ 'active' if active_page == 'mediumterm_60d' }}">ติดตาม MNF ช่วง 60 วัน</a>
           <a href="{{ url_for('mediumterm_trend') }}"
              class="side-nav-item {{ 'active' if active_page == 'mediumterm' }}">ติดตาม MNF เทียบ ก.ย. 69</a>
+          <a href="{{ url_for('nf_yearly') }}"
+             class="side-nav-item {{ 'active' if active_page == 'nf_yearly' }}">สถิติ NF รายปีงบ</a>
         </div>
         <!-- กลุ่มนี้แสดงตอนยังไม่ล็อกอิน เพราะปิด login ของ /pbc ไว้ชั่วคราว
              TODO: ลบทั้งบล็อกนี้ออกเมื่อเปิด login_required ของ /pbc คืน -->

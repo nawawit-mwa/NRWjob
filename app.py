@@ -253,6 +253,18 @@ def mediumterm_60d_trend():
     )
 
 
+@app.route("/nf-yearly")
+def nf_yearly():
+    """สถิติ NF รายปีงบ ราย RTU (เมนูเพิ่ม 2026-12-17) — ตัวเลขทั้งหมดโหลดฝั่ง JS จาก
+    static/data/nf_yearly_stats.json (แปลงจากไฟล์ nf_lowest_*.xlsx ด้วย build_nf_yearly_stats.py)
+    + static/data/dma_daily_series.csv (NF ปัจจุบันเฉลี่ยรายเดือน) — route นี้ส่งแค่ประเภทงานของปุ่ม "เปิดงาน"
+    ดูได้โดยไม่ต้อง login เหมือนหน้าติดตาม MNF อื่น"""
+    user = get_optional_user()
+    open_job_types = _open_job_types_safe() if user else []
+    return render_template("nf_yearly.html", user=user, active_page="nf_yearly",
+                           open_job_types=open_job_types)
+
+
 def _open_job_types_safe():
     """ประเภทงานสำหรับฟอร์ม "เปิดงาน" ใน popup กราฟ — โหลดไม่ได้ก็คืน [] (หน้ากราฟยังเปิดได้ปกติ)"""
     try:
@@ -349,6 +361,9 @@ def rtu_open_job():
         if source_page == "รายวัน":
             incident_type = f"MNF ผิดปกติ ({case_label})" if case_label else "MNF ผิดปกติ"
             source = "กราฟ MNF รายวัน"
+        elif source_page == "สถิติ NF รายปี":
+            incident_type = "NF รายปีงบเพิ่มขึ้น"
+            source = "สถิติ NF รายปีงบ"
         else:
             incident_type = "MNF/น้ำเข้าเพิ่มขึ้น" + (f" ({source_page})" if source_page else "")
             source = "กราฟ MNF ระยะกลาง"
