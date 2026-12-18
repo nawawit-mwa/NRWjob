@@ -477,7 +477,7 @@
       fc.features.forEach(f => { if (f.properties && f.properties.c) dmaFeature[f.properties.c] = f; });
       document.getElementById("nfMapPanel").style.display = "";
       nfMap = L.map("nfMap", { preferCanvas: true, zoomSnap: 0.5, scrollWheelZoom: false });
-      L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=cb1_5s0h_1_504b4df9e22c9c28e92c1b12", {
         maxZoom: 18, subdomains: "abcd", attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
       }).addTo(nfMap);
       const base = L.geoJSON(fc, { style: { color: "#7c8aa0", weight: 0.6, opacity: 0.45, fill: false }, interactive: false }).addTo(nfMap);
