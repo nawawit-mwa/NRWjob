@@ -30,6 +30,7 @@
   .nf-filter-btn[hidden] { display:none; }
   .nf-checks { display:flex; flex-direction:column; gap:6px; padding-top:4px; }
   .nf-checks label { display:flex; align-items:center; gap:6px; font-size:0.8rem; color:var(--ink-soft); cursor:pointer; }
+  .nf-checks label[hidden] { display:none; }
   .nf-meta { font-size:0.78rem; color:var(--ink-soft); padding-top:4px; }
 
   table.nf-table { width:100%; }
@@ -132,9 +133,10 @@
     </div>
     <div class="nf-toolbar-row">
       <div class="nf-checks">
-        <label><input type="checkbox" id="nfHideNoData" checked> ซ่อนตู้ที่ไม่มีค่า NF เลยทุกปีงบ</label>
-        <label><input type="checkbox" id="nfHideAbnormal" checked> ซ่อนตู้ที่ NF ผิดปกติ (2 ปีงบล่าสุด หรือ MNF รายวันเดือนล่าสุด ≥ 490 m³/h — มักเป็นค่าค้างของมาตร)</label>
-        <label><input type="checkbox" id="nfHideLowData" checked> ซ่อนตู้ที่ 2 ปีงบล่าสุดมีหมายเหตุ "ข้อมูลน้อย" (ใช้ได้ไม่ถึง 30 ช่วง 3 วัน)</label>
+        {# 3 ช่องซ่อนข้อมูลไม่ดี: ผู้ใช้ให้ซ่อนช่องไว้แต่ทำงานแบบติ๊กอยู่เสมอ (2026-12-18) — เอา hidden ออกถ้าจะให้ผู้ใช้เลือกเอง #}
+        <label hidden><input type="checkbox" id="nfHideNoData" checked> ซ่อนตู้ที่ไม่มีค่า NF เลยทุกปีงบ</label>
+        <label hidden><input type="checkbox" id="nfHideAbnormal" checked> ซ่อนตู้ที่ NF ผิดปกติ (2 ปีงบล่าสุด หรือ MNF รายวันเดือนล่าสุด ≥ 490 m³/h — มักเป็นค่าค้างของมาตร)</label>
+        <label hidden><input type="checkbox" id="nfHideLowData" checked> ซ่อนตู้ที่ 2 ปีงบล่าสุดมีหมายเหตุ "ข้อมูลน้อย" (ใช้ได้ไม่ถึง 30 ช่วง 3 วัน)</label>
         {% if user %}
         <label><input type="checkbox" id="nfOnlyLinked"> แสดงเฉพาะตู้ที่มีงานสั่งการ</label>
         {% endif %}
