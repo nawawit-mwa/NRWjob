@@ -114,6 +114,17 @@
   .section-title{display:flex;align-items:center;gap:10px;margin:30px 0 12px;}
   .section-title h2{font-family:'Sarabun','Segoe UI',sans-serif;font-size:15px;font-weight:600;margin:0;}
   .section-title .line{flex:1;height:1px;background:var(--border);}
+  /* แผนที่ DMA ที่มี RTU แจ้งเตือน/เฝ้าระวัง (2026-12-18) */
+  .dma-map-wrap{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:6px;}
+  .dma-map-legend{display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:12.5px;color:var(--text-dim);margin:2px 4px 8px;}
+  .dma-map-legend .ldot{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25);vertical-align:-1px;margin-right:5px;}
+  .dma-map-legend .lnote{color:var(--text-faint);font-size:11.5px;}
+  #dmaMap{height:440px;border-radius:8px;}
+  .dma-pop{font-family:'Sarabun','Segoe UI',sans-serif;font-size:12.5px;min-width:200px;}
+  .dma-pop .h{font-weight:700;margin-bottom:4px;}
+  .dma-pop .row{display:flex;align-items:center;gap:6px;padding:3px 4px;border-radius:6px;cursor:pointer;}
+  .dma-pop .row:hover{background:rgba(15,138,146,.10);}
+  .dma-pop .row .d{width:9px;height:9px;border-radius:50%;flex:none;}
   .help-hint{font-size:12.5px;color:var(--text-dim);margin:2px 0 18px;display:flex;align-items:center;gap:6px;}
   .help-hint a{color:var(--teal);text-decoration:underline;}
   .help-hint a:hover{color:var(--text);}
@@ -313,6 +324,14 @@
   <div class="kpis" id="kpis"></div>
   <div id="statusFilterNote" style="display:none;font-size:12.5px;color:var(--teal);margin:-10px 0 16px;"></div>
 
+  <div id="dmaMapSection" style="display:none;">
+    <div class="section-title"><h2>แผนที่ DMA ที่มี RTU สถานะแจ้งเตือน / เฝ้าระวัง</h2><div class="line"></div></div>
+    <div class="dma-map-wrap">
+      <div class="dma-map-legend" id="dmaMapLegend"></div>
+      <div id="dmaMap"></div>
+    </div>
+  </div>
+
   <div class="section-title"><h2>รายการที่ตรวจสอบพบ</h2><div class="line"></div></div>
   <table>
     <thead><tr>
@@ -494,6 +513,9 @@
 {% block extra_scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
 <script>
 if (typeof Chart !== 'undefined') {
   Chart.defaults.font.family = "'Sarabun','Segoe UI',sans-serif";
@@ -1210,7 +1232,7 @@ async function refreshFromCsv(isFirstLoad){
 
     document.getElementById('sourceLabel').textContent = '';   // ข้อมูลจริง: แสดงแค่เวลาอัปเดตล่าสุด (บรรทัดบน)
     document.getElementById('csvPathLabel').textContent = ignoreSet.size
-      ? `${ENVELOPE_CSV_URL}, ${SERIES_CSV_URL}, ${SUMMARY_CSV_URL} · ซ่อนอยู่ ${ignoreSet.size} RTU ตาม ${IGNORE_CSV_URL}`
+      ? `${ENVELOPE_CSV_URL}, ${SERIES_CSV_URL}, ${SUMMARY_CSV_URL} · ซ่อนอยู่ ${fmtCount(ignoreSet.size)} RTU ตาม ${IGNORE_CSV_URL}`
       : `${ENVELOPE_CSV_URL}, ${SERIES_CSV_URL}, ${SUMMARY_CSV_URL}`;
     document.getElementById('banner').style.display = 'none';
     renderAll();
@@ -1408,6 +1430,11 @@ function emptyFilterMessage(){
   return parts.length ? `ไม่พบ RTUที่ตรงกับ ${parts.join(' และ ')}` : 'ไม่มีข้อมูล DM';
 }
 
+/** จำนวนเต็มแบบมีลูกน้ำ เช่น 1,364 (ค่าที่เป็นข้อความอยู่แล้วส่งผ่านตามเดิม) */
+function fmtCount(v){
+  return (typeof v === 'number' && isFinite(v)) ? v.toLocaleString('en-US') : v;
+}
+
 function renderKpis(){
   const regionData = data.filter(matchesScope);
   const remarkCount = regionData.filter(d=>d.a.hasRemark).length;
@@ -1433,17 +1460,17 @@ function renderKpis(){
   document.getElementById('kpis').innerHTML = kpis.map(k=>`
     <div class="kpi ${k.cls} ${activeStatusFilter===k.status?'active':''}" onclick="setStatusFilter(${k.status===null?'null':`'${k.status}'`})" title="คลิกเพื่อกรองเฉพาะสถานะนี้ (คลิกซ้ำเพื่อล้าง)">
       <div class="label">${k.label}</div>
-      <div class="val mono">${k.val}${k.unit?`<small>${k.unit}</small>`:''}</div>
+      <div class="val mono">${fmtCount(k.val)}${k.unit?`<small>${k.unit}</small>`:''}</div>
     </div>`).join('')
     + (ENABLE_NF_HIGH && (activeNfHighFilter || data.some(isNfHigh)) ? `
     <div class="kpi alert ${activeNfHighFilter?'active':''}" onclick="toggleNfHighFilter()" title="NF สูง = MNF ขึ้นฉับพลันเกิน 7 วันแล้วยังค้างสูง (อยู่ในกลุ่มเฝ้าระวัง) — คลิกเพื่อกรอง (คลิกซ้ำเพื่อล้าง)">
       <div class="label">⏳ NF สูง</div>
-      <div class="val mono">${regionData.filter(isNfHigh).length}</div>
+      <div class="val mono">${fmtCount(regionData.filter(isNfHigh).length)}</div>
     </div>` : '')
     + (IS_LOGGED_IN ? `
     <div class="kpi ${activeIncidentFilter?'active':''}" onclick="toggleIncidentFilter()" title="คลิกเพื่อกรองเฉพาะ RTU ที่มีงานสั่งการ (คลิกซ้ำเพื่อล้าง)">
       <div class="label">มีงานสั่งการ</div>
-      <div class="val mono">${regionData.filter(d => linkedIncidentMap[d.code]).length}</div>
+      <div class="val mono">${fmtCount(regionData.filter(d => linkedIncidentMap[d.code]).length)}</div>
     </div>` : '');
   const filterNote = document.getElementById('statusFilterNote');
   if(filterNote){
@@ -1525,6 +1552,7 @@ function savedMarkHtml(code){
 }
 
 function renderPriority(){
+  renderDmaMap();   // แผนที่ใช้ตัวกรองชุดเดียวกับตาราง — ทุกจุดที่เรียก renderPriority() จึงอัปเดตแผนที่ไปด้วย
   const cmp = {
     status: (a,b)=> STATUS_ORDER[dStatus(a)]-STATUS_ORDER[dStatus(b)] || (b.a.excessPerHour-a.a.excessPerHour),
     severity_code: severityThenCodeCmp,
@@ -1580,6 +1608,112 @@ function renderPriority(){
     </tr>`;
   }).join('');
 }
+
+// ===================== แผนที่ DMA (2026-12-18) =====================
+// ขอบเขต DMA + จุดแสดงผล + ตาราง RTU→DMA (I) อยู่ใน static/data/dma_map.topojson (สร้างด้วย build_dma_map.py)
+// แสดงเฉพาะ DMA ที่มี RTU สถานะแจ้งเตือน/เฝ้าระวัง ตามตัวกรองภาค/สาขา/การ์ด/ค้นหาเดียวกับตาราง
+const DMA_MAP_URL = "{{ url_for('static', filename='data/dma_map.topojson') }}";
+const DMA_MAP_STATUSES = ['alert', 'watch'];
+let dmaMap = null, dmaFeatureByCode = {}, dmaRtuMap = {}, dmaHiLayer = null, dmaMapFitKey = null, dmaMapReady = false;
+
+/** รหัส DMA (BBZZBB) ของ RTU: ใช้ DMA (I) จาก WLMA ก่อน ไม่มีก็ตัดจากรหัสตู้ DM-BB-ZZ-BB-.. */
+function dmaCodesOfRtu(code){
+  if(dmaRtuMap[code] && dmaRtuMap[code].length) return dmaRtuMap[code];
+  const m = /^DM-(\d{2})-(\d{2})-(\d{2})/.exec(code || '');
+  return m ? [m[1] + m[2] + m[3]] : [];
+}
+const fmtDmaCode = c => `${c.slice(0,2)}-${c.slice(2,4)}-${c.slice(4,6)}`;
+
+async function initDmaMap(){
+  if(typeof L === 'undefined' || typeof topojson === 'undefined') return;   // CDN โหลดไม่ได้ — ไม่แสดงแผนที่
+  try{
+    const res = await fetch(DMA_MAP_URL);
+    if(!res.ok) return;
+    const topo = await res.json();
+    dmaRtuMap = topo.rtu_dma || {};
+    const objName = Object.keys(topo.objects)[0];
+    const fc = topojson.feature(topo, topo.objects[objName]);
+    document.getElementById('dmaMapSection').style.display = '';
+    dmaMap = L.map('dmaMap', {preferCanvas: true, zoomSnap: 0.5, scrollWheelZoom: false});
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+      maxZoom: 18, subdomains: 'abcd',
+      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+    }).addTo(dmaMap);
+    const base = L.geoJSON(fc, {
+      style: {color: '#7c8aa0', weight: 0.6, opacity: 0.45, fill: false},
+      interactive: false,
+    }).addTo(dmaMap);
+    fc.features.forEach(f => { if(f.properties && f.properties.c) dmaFeatureByCode[f.properties.c] = f; });
+    dmaMap.fitBounds(base.getBounds(), {padding: [8, 8]});
+    dmaMap.on('focus', () => dmaMap.scrollWheelZoom.enable());   // คลิกแผนที่ก่อนแล้วค่อยหมุนล้อซูม (กันหน้าเลื่อนแล้วแผนที่ซูมเอง)
+    dmaMap.on('blur', () => dmaMap.scrollWheelZoom.disable());
+    dmaHiLayer = L.layerGroup().addTo(dmaMap);
+    dmaMapReady = true;
+    renderDmaMap();
+  }catch(e){
+    console.warn('โหลดแผนที่ DMA ไม่สำเร็จ:', e.message);
+  }
+}
+
+function renderDmaMap(){
+  if(!dmaMapReady) return;
+  const rows = data.filter(d => matchesFilters(d) && DMA_MAP_STATUSES.includes(dStatus(d)));
+  const byDma = {};   // {BBZZBB: [d,...]}
+  let noPos = 0;
+  rows.forEach(d => {
+    const codes = dmaCodesOfRtu(d.code).filter(c => dmaFeatureByCode[c]);
+    if(!codes.length){ noPos++; return; }
+    codes.forEach(c => (byDma[c] = byDma[c] || []).push(d));
+  });
+  dmaHiLayer.clearLayers();
+  const pts = [];
+  // วาด เฝ้าระวัง ก่อน แจ้งเตือน ทีหลัง ให้จุดแดงอยู่บนสุด
+  const entries = Object.entries(byDma).map(([c, list]) => {
+    list.sort((a,b) => STATUS_ORDER[dStatus(a)] - STATUS_ORDER[dStatus(b)] || b.a.excessPerHour - a.a.excessPerHour);
+    return [c, list, dStatus(list[0])];
+  }).sort((a,b) => STATUS_ORDER[b[2]] - STATUS_ORDER[a[2]]);
+  entries.forEach(([c, list, worst]) => {
+    const f = dmaFeatureByCode[c], color = STATUS_COLOR[worst];
+    L.geoJSON(f, {style: {color, weight: 1.2, opacity: 0.9, fillColor: color, fillOpacity: 0.18}, interactive: false}).addTo(dmaHiLayer);
+    const ll = (f.properties.ly != null) ? [f.properties.ly, f.properties.lx] : L.geoJSON(f).getBounds().getCenter();
+    pts.push(ll);
+    const mk = L.circleMarker(ll, {radius: worst === 'alert' ? 8 : 6.5, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1})
+      .addTo(dmaHiLayer);
+    const tip = `<b>DMA ${fmtDmaCode(c)}</b><br>` + list.map(d =>
+      `${escapeHtml(d.code)} · ${STATUS_LABEL[dStatus(d)]}` +
+      (noExcessStatus(d.a.status) ? '' : ` · +${d.a.excessPerHour.toFixed(1)} m³/hr`)).join('<br>');
+    mk.bindTooltip(tip, {direction: 'top', offset: [0, -6]});
+    if(list.length === 1){
+      mk.on('click', () => openModal(list[0].code));
+    } else {
+      const html = `<div class="dma-pop"><div class="h">DMA ${fmtDmaCode(c)} — ${list.length} RTU</div>` + list.map(d =>
+        `<div class="row" onclick="openModal('${d.code}')"><span class="d" style="background:${STATUS_COLOR[dStatus(d)]}"></span>`
+        + `${escapeHtml(d.code)} · ${STATUS_LABEL[dStatus(d)]}</div>`).join('') + `</div>`;
+      mk.bindPopup(html);
+    }
+  });
+  const nAlert = rows.filter(d => dStatus(d) === 'alert').length, nWatch = rows.length - nAlert;
+  document.getElementById('dmaMapLegend').innerHTML =
+    `<span><span class="ldot" style="background:${STATUS_COLOR.alert}"></span>แจ้งเตือน ${fmtCount(nAlert)} RTU</span>`
+    + `<span><span class="ldot" style="background:${STATUS_COLOR.watch}"></span>เฝ้าระวัง ${fmtCount(nWatch)} RTU</span>`
+    + `<span>ใน ${fmtCount(entries.length)} DMA</span>`
+    + (noPos ? `<span class="lnote">ไม่พบตำแหน่ง DMA ${fmtCount(noPos)} RTU</span>` : '')
+    + (!rows.length ? `<span class="lnote">ไม่มี RTU สถานะแจ้งเตือน/เฝ้าระวัง ตามตัวกรองนี้</span>` : '')
+    + `<span class="lnote">คลิกจุดเพื่อดูกราฟ · คลิกแผนที่ก่อนแล้วหมุนล้อเมาส์เพื่อซูม</span>`;
+  // ซูมใหม่เฉพาะเมื่อตัวกรองเปลี่ยน (ไม่ดึงกลับทุกครั้งที่รีเฟรชข้อมูล)
+  const key = [activeRegion, activeBranch, activeStatusFilter, activeIncidentFilter, activeNfHighFilter, searchQuery].join('|');
+  if(key !== dmaMapFitKey){
+    dmaMapFitKey = key;
+    if(pts.length && key !== ['ทั้งหมด', '', null, false, false, ''].join('|')){
+      dmaMap.fitBounds(L.latLngBounds(pts), {padding: [40, 40], maxZoom: 14});
+    } else {
+      const all = L.latLngBounds(Object.values(dmaFeatureByCode).map(f => [f.properties.ly, f.properties.lx]).filter(p => p[0] != null));
+      if(all.isValid()) dmaMap.fitBounds(all, {padding: [20, 20]});
+    }
+  }
+}
+
+initDmaMap();   // เรียกหลังประกาศค่าคงที่ของแผนที่ (เรียกก่อนหน้านี้จะติด TDZ) — โหลดแยก ไม่ block ตาราง/การ์ด
 
 function renderCards(){
   const filteredData = data.filter(matchesFilters).sort(severityThenCodeCmp);
@@ -1660,7 +1794,7 @@ function updateModalNavButtons(){
   }
   prevBtn.disabled = (index <= 0);
   nextBtn.disabled = (index >= list.length - 1);
-  posEl.textContent = `${index + 1} / ${list.length}`;
+  posEl.textContent = `${fmtCount(index + 1)} / ${fmtCount(list.length)}`;
 }
 
 function openModal(code){
