@@ -117,7 +117,7 @@
   /* แผนที่ DMA ที่มี RTU แจ้งเตือน/เฝ้าระวัง (2026-12-18) */
   .dma-map-wrap{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:6px;}
   .dma-map-legend{display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:12.5px;color:var(--text-dim);margin:2px 4px 8px;}
-  .dma-map-legend .ldot{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25);vertical-align:-1px;margin-right:5px;}
+  .dma-map-legend .ldot{display:inline-block;width:11px;height:11px;border-radius:3px;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25);vertical-align:-1px;margin-right:5px;}
   .dma-map-legend .lnote{color:var(--text-faint);font-size:11.5px;}
   #dmaMap{height:440px;border-radius:8px;position:relative;z-index:0;}   /* z-index:0 = กัน pane ของ Leaflet (z 400-1000) ลอยทับ popup (.overlay z 50) */
   .dma-pop{font-family:'Sarabun','Segoe UI',sans-serif;font-size:12.5px;min-width:200px;}
@@ -1674,15 +1674,17 @@ function renderDmaMap(){
   }).sort((a,b) => STATUS_ORDER[b[2]] - STATUS_ORDER[a[2]]);
   entries.forEach(([c, list, worst]) => {
     const f = dmaFeatureByCode[c], color = STATUS_COLOR[worst];
-    L.geoJSON(f, {style: {color, weight: 1.2, opacity: 0.9, fillColor: color, fillOpacity: 0.18}, interactive: false}).addTo(dmaHiLayer);
-    const ll = (f.properties.ly != null) ? [f.properties.ly, f.properties.lx] : L.geoJSON(f).getBounds().getCenter();
+    // แสดงเฉพาะเฉดสี DMA (ไม่มีจุดตำแหน่งตู้) — hover/คลิกที่ตัว DMA
+    const baseStyle = {color, weight: 1.2, opacity: 0.9, fillColor: color, fillOpacity: 0.45};
+    const mk = L.geoJSON(f, {style: baseStyle}).addTo(dmaHiLayer);
+    mk.on('mouseover', () => mk.setStyle({weight: 2.5, fillOpacity: 0.65}));
+    mk.on('mouseout',  () => mk.setStyle(baseStyle));
+    const ll = (f.properties.ly != null) ? [f.properties.ly, f.properties.lx] : mk.getBounds().getCenter();
     pts.push(ll);
-    const mk = L.circleMarker(ll, {radius: worst === 'alert' ? 8 : 6.5, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1})
-      .addTo(dmaHiLayer);
     const tip = `<b>DMA ${fmtDmaCode(c)}</b><br>` + list.map(d =>
       `${escapeHtml(d.code)} · ${STATUS_LABEL[dStatus(d)]}` +
       (noExcessStatus(d.a.status) ? '' : ` · +${d.a.excessPerHour.toFixed(1)} m³/hr`)).join('<br>');
-    mk.bindTooltip(tip, {direction: 'top', offset: [0, -6]});
+    mk.bindTooltip(tip, {sticky: true, direction: 'top', offset: [0, -8]});
     if(list.length === 1){
       mk.on('click', () => openModal(list[0].code));
     } else {
@@ -1699,7 +1701,7 @@ function renderDmaMap(){
     + `<span>ใน ${fmtCount(entries.length)} DMA</span>`
     + (noPos ? `<span class="lnote">ไม่พบตำแหน่ง DMA ${fmtCount(noPos)} RTU</span>` : '')
     + (!rows.length ? `<span class="lnote">ไม่มี RTU สถานะแจ้งเตือน/เฝ้าระวัง ตามตัวกรองนี้</span>` : '')
-    + `<span class="lnote">คลิกจุดเพื่อดูกราฟ · คลิกแผนที่ก่อนแล้วหมุนล้อเมาส์เพื่อซูม</span>`;
+    + `<span class="lnote">คลิก DMA เพื่อดูกราฟ · คลิกแผนที่ก่อนแล้วหมุนล้อเมาส์เพื่อซูม</span>`;
   // ซูมใหม่เฉพาะเมื่อตัวกรองเปลี่ยน (ไม่ดึงกลับทุกครั้งที่รีเฟรชข้อมูล)
   const key = [activeRegion, activeBranch, activeStatusFilter, activeIncidentFilter, activeNfHighFilter, searchQuery].join('|');
   if(key !== dmaMapFitKey){

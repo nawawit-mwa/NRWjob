@@ -93,7 +93,7 @@
   /* แผนที่ (2026-12-18) */
   .nf-map-panel { margin-bottom:16px; padding:12px; }
   .nf-map-legend { display:flex; flex-wrap:wrap; gap:14px; align-items:center; font-size:0.8rem; color:var(--ink-soft); margin:0 4px 8px; }
-  .nf-map-legend .ldot { display:inline-block; width:11px; height:11px; border-radius:50%; border:2px solid #fff;
+  .nf-map-legend .ldot { display:inline-block; width:11px; height:11px; border-radius:3px; border:2px solid #fff;
     box-shadow:0 0 0 1px rgba(0,0,0,.25); vertical-align:-1px; margin-right:5px; }
   .nf-map-legend .lnote { font-size:0.74rem; }
   #nfMap { height:420px; border-radius:8px; }
@@ -519,16 +519,19 @@
     const pts = [];
     Object.entries(byDma)
       .map(([k, list]) => [k, list.sort((a, b) => b.curDelta - a.curDelta)])
-      .sort((a, b) => a[1][0].curDelta - b[1][0].curDelta)          // จุดแดงวาดทีหลัง อยู่บนสุด
+      .sort((a, b) => a[1][0].curDelta - b[1][0].curDelta)          // DMA สีแดงวาดทีหลัง อยู่บนสุด
       .forEach(([k, list]) => {
         const f = dmaFeature[k], bk = bucketOf(list[0].curDelta);
-        L.geoJSON(f, { style: { color: bk.color, weight: 1, opacity: 0.85, fillColor: bk.color, fillOpacity: 0.15 }, interactive: false }).addTo(nfMapLayer);
-        const ll = f.properties.ly != null ? [f.properties.ly, f.properties.lx] : L.geoJSON(f).getBounds().getCenter();
+        // แสดงเฉพาะเฉดสี DMA (ไม่มีจุดตำแหน่งตู้) — hover/คลิกที่ตัว DMA
+        const baseStyle = { color: bk.color, weight: 1, opacity: 0.85, fillColor: bk.color, fillOpacity: 0.45 };
+        const mk = L.geoJSON(f, { style: baseStyle }).addTo(nfMapLayer);
+        mk.on("mouseover", () => mk.setStyle({ weight: 2.5, fillOpacity: 0.65 }));
+        mk.on("mouseout", () => mk.setStyle(baseStyle));
+        const ll = f.properties.ly != null ? [f.properties.ly, f.properties.lx] : mk.getBounds().getCenter();
         pts.push(ll);
-        const mk = L.circleMarker(ll, { radius: bk.r, color: "#fff", weight: 2, fillColor: bk.color, fillOpacity: 1 }).addTo(nfMapLayer);
         mk.bindTooltip(`<b>DMA ${esc(k.slice(0, 2) + "-" + k.slice(2, 4) + "-" + k.slice(4, 6))}</b><br>` + list.map(r =>
           `${esc(r.r)} · ปัจจุบัน ${fmt(r.cur)} · ${fmtSigned(r.curDelta)} m³/h (${fmtSigned(r.curDeltaPct, 0)}%)`).join("<br>"),
-          { direction: "top", offset: [0, -6] });
+          { sticky: true, direction: "top", offset: [0, -8] });
         if (list.length === 1) mk.on("click", () => openPopup(list[0].r));
         else mk.bindPopup(() => mapPopupEl(k, list));
       });
@@ -539,7 +542,7 @@
       + MAP_BUCKETS.map((b, i) => `<span><span class="ldot" style="background:${b.color}"></span>${b.label} · ${cnt[i].toLocaleString()} ตู้</span>`).join("")
       + `<span class="lnote">ไม่แสดง ${notShown.toLocaleString()} ตู้ (ส่วนต่าง &lt; ${MAP_MIN_DELTA} หรือไม่มีค่าปัจจุบัน)</span>`
       + (noPos ? `<span class="lnote">ไม่พบตำแหน่ง DMA ${noPos.toLocaleString()} ตู้</span>` : "")
-      + `<span class="lnote">คลิกจุดเพื่อดูกราฟ · คลิกแผนที่ก่อนแล้วหมุนล้อเมาส์เพื่อซูม</span>`;
+      + `<span class="lnote">คลิก DMA เพื่อดูกราฟ · คลิกแผนที่ก่อนแล้วหมุนล้อเมาส์เพื่อซูม</span>`;
     const linkedEl = document.getElementById("nfOnlyLinked");
     const key = [filters.group, filters.branch, document.getElementById("nfSearch").value.trim(), linkedEl && linkedEl.checked].join("|");
     if (key !== nfMapFitKey) {
