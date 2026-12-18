@@ -132,9 +132,9 @@
     </div>
     <div class="nf-toolbar-row">
       <div class="nf-checks">
-        <label><input type="checkbox" id="nfHideNoData"> ซ่อนตู้ที่ไม่มีค่า NF เลยทุกปีงบ</label>
-        <label><input type="checkbox" id="nfHideAbnormal"> ซ่อนตู้ที่ NF ผิดปกติ (2 ปีงบล่าสุด หรือ MNF รายวันเดือนล่าสุด ≥ 490 m³/h — มักเป็นค่าค้างของมาตร)</label>
-        <label><input type="checkbox" id="nfHideLowData"> ซ่อนตู้ที่ 2 ปีงบล่าสุดมีหมายเหตุ "ข้อมูลน้อย" (ใช้ได้ไม่ถึง 30 ช่วง 3 วัน)</label>
+        <label><input type="checkbox" id="nfHideNoData" checked> ซ่อนตู้ที่ไม่มีค่า NF เลยทุกปีงบ</label>
+        <label><input type="checkbox" id="nfHideAbnormal" checked> ซ่อนตู้ที่ NF ผิดปกติ (2 ปีงบล่าสุด หรือ MNF รายวันเดือนล่าสุด ≥ 490 m³/h — มักเป็นค่าค้างของมาตร)</label>
+        <label><input type="checkbox" id="nfHideLowData" checked> ซ่อนตู้ที่ 2 ปีงบล่าสุดมีหมายเหตุ "ข้อมูลน้อย" (ใช้ได้ไม่ถึง 30 ช่วง 3 วัน)</label>
         {% if user %}
         <label><input type="checkbox" id="nfOnlyLinked"> แสดงเฉพาะตู้ที่มีงานสั่งการ</label>
         {% endif %}
